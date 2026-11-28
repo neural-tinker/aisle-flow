@@ -1,6 +1,6 @@
 /*!
  * Aisle Flow History (aisle-flow-history)
- * @version 2.0.3
+ * @version 2.0.4
  * @author neural-tinker
  * @license MIT
  * Copyright (c) 2026 neural-tinker
@@ -10,7 +10,7 @@
 const CARD_TAG = "aisle-flow-history";
 const EDITOR_TAG = `${CARD_TAG}-editor`;
 const CARD_TITLE = "Aisle Flow History";
-const CARD_VERSION = "2.0.3";
+const CARD_VERSION = "2.0.4";
 const CARD_DESCRIPTION =
   "Interactive household grocery purchase history bar graph with date range, store & shopper filters, and toggleable item rows.";
 const CARD_PREFIX = "aisle_flow_history";

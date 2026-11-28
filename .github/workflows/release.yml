@@ -14,11 +14,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Verify frontend JS & integration version parity
         run: |
-          node --check --input-type=module < "custom_components/aisle_flow/frontend/aisle-flow.js"
+          for js_file in custom_components/aisle_flow/frontend/*.js; do
+            node --check --input-type=module < "$js_file"
+          done
           python3 -B - <<'PY'
           import ast, json, os, re, zipfile
           from pathlib import Path
@@ -50,7 +52,7 @@ jobs:
           GITHUB_REF_NAME: ${{ github.ref_name }}
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: "${{ github.ref_name }}"
           body_path: /tmp/release_notes.md

@@ -8,7 +8,7 @@ body:
     attributes:
       label: Integration Version
       description: Version shown in Settings -> Devices & Services -> Aisle Flow or HACS / Marketplace
-      placeholder: "v2.0.3"
+      placeholder: "v2.0.4"
     validations:
       required: true
 

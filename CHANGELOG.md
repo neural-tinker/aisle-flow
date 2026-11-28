@@ -4,6 +4,13 @@ All notable changes to **Aisle Flow** (`aisle-flow` / `custom_components/aisle_f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.4] - 2026-11-28
+
+### Fixed
+- Added `custom_components/aisle_flow/services.yaml` for `aisle_flow.add_item` so `hassfest` static service validation passes cleanly alongside runtime `async_set_service_schema` registration.
+- Added `"categories": ["productivity_information.shopping_groceries"]` to `manifest.json` in `hassfest` key order to resolve the HACS validation category warning.
+- Updated `.github/workflows/validate.yml` and `.github/workflows/release.yml` to Node 24 GitHub Actions (`actions/checkout@v6`, `actions/setup-node@v6`, `actions/setup-python@v6`, `softprops/action-gh-release@v3`) and CDN/raw `dist/` media validation.
+
 ## [2.0.3] - 2026-11-27
 
 ### Added

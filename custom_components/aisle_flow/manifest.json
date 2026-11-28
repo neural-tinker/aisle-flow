@@ -1,6 +1,9 @@
 {
   "domain": "aisle_flow",
   "name": "Aisle Flow",
+  "categories": [
+    "productivity_information.shopping_groceries"
+  ],
   "codeowners": [
     "@neural-tinker"
   ],
@@ -15,5 +18,5 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/neural-tinker/aisle-flow/issues",
   "single_config_entry": true,
-  "version": "2.0.3"
+  "version": "2.0.4"
 }

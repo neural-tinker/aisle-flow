@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "aisle_flow"
-VERSION: Final = "2.0.3"
+VERSION: Final = "2.0.4"
 
 STORAGE_VERSION: Final = 1
 STORAGE_KEY: Final = "aisle_flow"

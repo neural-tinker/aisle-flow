@@ -1,0 +1,40 @@
+add_item:
+  name: "Add grocery item"
+  description: "Add or uncheck an item on an Aisle Flow store list and broadcast live to all shared household devices."
+  fields:
+    store:
+      name: "Store list"
+      description: "Store list name or store_id (for example, 'costco')."
+      required: true
+      example: "costco"
+      selector:
+        text: {}
+    item:
+      name: "Item name"
+      description: "Grocery item name to add or uncheck."
+      required: true
+      example: "Rotisserie Chicken"
+      selector:
+        text: {}
+    quantity:
+      name: "Quantity"
+      description: "Freeform quantity string (defaults to '1')."
+      required: false
+      default: "1"
+      example: "2"
+      selector:
+        text: {}
+    description:
+      name: "Notes / description"
+      description: "Optional item notes or brand preference."
+      required: false
+      example: "Organic"
+      selector:
+        text: {}
+    aisle:
+      name: "Aisle override"
+      description: "Optional aisle name or aisle_id override."
+      required: false
+      example: "Bakery"
+      selector:
+        text: {}
