@@ -1,0 +1,19 @@
+{
+  "domain": "aisle_flow",
+  "name": "Aisle Flow",
+  "codeowners": [
+    "@neural-tinker"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http",
+    "lovelace"
+  ],
+  "documentation": "https://github.com/neural-tinker/aisle-flow",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/neural-tinker/aisle-flow/issues",
+  "single_config_entry": true,
+  "version": "2.0.3"
+}

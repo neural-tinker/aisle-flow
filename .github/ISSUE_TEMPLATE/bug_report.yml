@@ -1,0 +1,52 @@
+name: Bug Report
+description: Report an integration, sync, rendering, or compatibility issue with Aisle Flow
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: integration_version
+    attributes:
+      label: Integration Version
+      description: Version shown in Settings -> Devices & Services -> Aisle Flow or HACS / Marketplace
+      placeholder: "v2.0.3"
+    validations:
+      required: true
+
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant Version
+      placeholder: "e.g., 2026.11.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: view_context
+    attributes:
+      label: Dashboard / Account Environment
+      options:
+        - Companion App (iOS / Android — Non-Admin User)
+        - Companion App (iOS / Android — Admin User)
+        - Sections / Masonry View (Desktop / Tablet)
+        - Panel View (Full-Screen)
+        - Google Cast / Nest Hub
+    validations:
+      required: true
+
+  - type: textarea
+    id: config
+    attributes:
+      label: Card YAML Configuration
+      render: yaml
+      placeholder: |
+        type: custom:aisle-flow
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Steps to Reproduce, HA Core Logs & Browser Console Logs
+      description: Describe what happened and paste any relevant Home Assistant (`aisle_flow`) or browser DevTools console logs.
+    validations:
+      required: true

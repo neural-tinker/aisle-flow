@@ -1,0 +1,16 @@
+# Python / Node / Home Assistant / OS artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+.storage/
+*.db*
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~

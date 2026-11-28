@@ -1,0 +1,14 @@
+# Changelog
+
+All notable changes to **Aisle Flow** (`aisle-flow` / `custom_components/aisle_flow/`) are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.0.3] - 2026-11-27
+
+### Added
+- Public HACS & Home Assistant Marketplace release of the **Aisle Flow** custom integration (`custom_components/aisle_flow/`) with bundled Lovelace cards (`type: custom:aisle-flow` and `type: custom:aisle-flow-history`).
+- 1-click UI ConfigFlow (`config_flow: true`), local custom brand icons (`brand/icon.png` & `brand/icon@2x.png`), and automatic registration of both `/aisle_flow_static/aisle-flow.js` and `/aisle_flow_static/aisle-flow-history.js` in Lovelace Dashboard Resources (`lovelace/resources`).
+- Real-time multi-user WebSocket synchronization (`aisle_flow/subscribe`, `aisle_flow/mutate`, `aisle_flow/get_state`, `aisle_flow/household_users`) for normal (non-admin) household accounts backed by `<config>/.storage/aisle_flow`, protected item photo storage in `<config>/.storage/aisle_flow_media/`, the `aisle_flow.add_item` automation service, and clean uninstall cleanup (`async_remove_entry`).
+- Companion **Aisle Flow History** bar graph card (`By Item` & `Over Time` views, modifiable date ranges, Store & Shopper filters, and toggleable item rows) plus localized **Last Purchased** tracking with exact Checkout Undo.
+- Shared visual configuration editors (`<aisle-flow-editor>` & `<aisle-flow-history-editor>`) in both native Home Assistant Edit Mode and the in-card **Live Settings Gear** drawer, per-user **Pink-ify Theme** & **Show Last Purchased Date on List** preferences, granular HA-Admin **Admin Control Lock** sub-locks, zero-lag Card Picker previews, and full-screen Panel & Google Cast support.

@@ -1,0 +1,3144 @@
+/*!
+ * Aisle Flow History (aisle-flow-history)
+ * @version 2.0.3
+ * @author neural-tinker
+ * @license MIT
+ * Copyright (c) 2026 neural-tinker
+ * Bundled Lovelace card module for Home Assistant custom integration (HACS & HA Marketplace).
+ */
+
+const CARD_TAG = "aisle-flow-history";
+const EDITOR_TAG = `${CARD_TAG}-editor`;
+const CARD_TITLE = "Aisle Flow History";
+const CARD_VERSION = "2.0.3";
+const CARD_DESCRIPTION =
+  "Interactive household grocery purchase history bar graph with date range, store & shopper filters, and toggleable item rows.";
+const CARD_PREFIX = "aisle_flow_history";
+const STORAGE_PREFIX = "aisle_flow_history";
+const SESSION_LAST_UID_KEY = "aisle_flow_last_uid";
+const USER_PREFS_KEY = "aisle_flow_user_prefs";
+const USER_STATE_CACHE_PREFIX = "aisle_flow_state_cache";
+const SANDBOX_STORE_KEY = "aisle_flow_sandbox_store";
+const SYNC_CHANNEL_NAME = "aisle_flow_live_sync";
+const ASSET_BASE_URL = "/aisle_flow_static/assets";
+const SAVE_DEBOUNCE_MS = 500;
+const DAY_MS = 86400000;
+const MAX_PURCHASE_EVENTS_PER_ITEM = 250;
+
+const INLINE_ASSETS = Object.freeze({});
+
+const DEFAULT_AISLE_LABELS = Object.freeze({
+  produce: "Produce",
+  bakery: "Bakery",
+  "meat-seafood": "Meat & Seafood",
+  deli: "Deli",
+  "dairy-eggs": "Dairy & Eggs",
+  frozen: "Frozen",
+  pantry: "Pantry",
+  beverages: "Beverages",
+  snacks: "Snacks",
+  household: "Household",
+  "personal-care": "Personal Care",
+  uncategorized: "Uncategorized",
+});
+
+const RANGE_OPTIONS = Object.freeze([
+  { value: "week", label: "Week", days: 7 },
+  { value: "month", label: "Month", days: 30 },
+  { value: "quarter", label: "Quarter", days: 90 },
+  { value: "year", label: "Year", days: 365 },
+  { value: "custom", label: "Custom", days: null },
+]);
+
+const DEFAULT_CONFIG = Object.freeze({
+  type: `custom:${CARD_TAG}`,
+  card_id: null,
+  title: "Purchase History",
+  show_header: true,
+  height_mode: "auto",
+  card_height: 540,
+  compact_density: false,
+  default_range: "month",
+  default_chart_mode: "by_item",
+  max_bars: 15,
+});
+
+const EDITOR_SCHEMA = Object.freeze([
+  {
+    key: "title",
+    label: "Card Title",
+    type: "text",
+    placeholder: "Purchase History",
+  },
+  {
+    key: "show_header",
+    label: "Show Header Title",
+    type: "boolean",
+  },
+  {
+    key: "default_range",
+    label: "Default Time Range",
+    type: "select",
+    options: [
+      { value: "week", label: "Past Week (7 days)" },
+      { value: "month", label: "Past Month (30 days)" },
+      { value: "quarter", label: "Past Quarter (90 days)" },
+      { value: "year", label: "Past Year (365 days)" },
+      { value: "custom", label: "Custom Date Range" },
+    ],
+  },
+  {
+    key: "default_chart_mode",
+    label: "Default Graph View",
+    type: "select",
+    options: [
+      { value: "by_item", label: "By Item (Purchase Count)" },
+      { value: "over_time", label: "Over Time (Bucketed Timeline)" },
+    ],
+  },
+  {
+    key: "max_bars",
+    label: "Max Bars (By Item View)",
+    type: "range",
+    min: 5,
+    max: 50,
+    step: 5,
+    unit: " items",
+  },
+  {
+    key: "height_mode",
+    label: "Card Height Mode",
+    type: "select",
+    options: [
+      { value: "auto", label: "Auto (Full-Screen on Panel & Cast)" },
+      { value: "fullscreen", label: "Always Full-Screen Height" },
+      { value: "fixed", label: "Always Fixed Height" },
+    ],
+  },
+  {
+    key: "card_height",
+    label: "Fixed Card Height",
+    type: "range",
+    min: 320,
+    max: 900,
+    step: 20,
+    unit: "px",
+  },
+  {
+    key: "compact_density",
+    label: "Compact Item Rows",
+    type: "boolean",
+  },
+]);
+
+function deepClone(value) {
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (typeof structuredClone === "function") {
+    try {
+      return structuredClone(value);
+    } catch (_) {
+      // Fallback for non-cloneable proxies
+    }
+  }
+  return JSON.parse(JSON.stringify(value));
+}
+
+function generateEntityId(prefix) {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function normalizeItemKey(name) {
+  return String(name || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+function resolveAssetUrl(relativePath, hass = null) {
+  const clean = String(relativePath || "").replace(/^\/+/, "");
+  if (clean && Object.prototype.hasOwnProperty.call(INLINE_ASSETS, clean)) {
+    return INLINE_ASSETS[clean];
+  }
+
+  try {
+    if (
+      typeof import.meta !== "undefined" &&
+      import.meta.url &&
+      /^https?:/i.test(import.meta.url) &&
+      /\/(?:hacsfiles|local\/community|[a-z0-9_]+_static)\//i.test(import.meta.url)
+    ) {
+      const moduleDir = new URL("./", import.meta.url);
+      return clean
+        ? new URL(`assets/${clean}`, moduleDir).href
+        : new URL("assets", moduleDir).href;
+    }
+  } catch (_) {
+    // Ignore invalid module URLs
+  }
+
+  const canonicalPath = clean ? `${ASSET_BASE_URL}/${clean}` : ASSET_BASE_URL;
+  if (typeof hass?.hassUrl === "function") {
+    try {
+      return hass.hassUrl(canonicalPath);
+    } catch (_) {
+      // Fall through
+    }
+  }
+  if (typeof hass?.auth?.data?.hassUrl === "string" && hass.auth.data.hassUrl.length > 0) {
+    try {
+      return new URL(canonicalPath, hass.auth.data.hassUrl).href;
+    } catch (_) {
+      // Fall through
+    }
+  }
+  try {
+    if (typeof import.meta !== "undefined" && /^https?:/i.test(import.meta.url || "")) {
+      return new URL(canonicalPath, import.meta.url).href;
+    }
+  } catch (_) {
+    // Ignore blob URLs
+  }
+  return canonicalPath;
+}
+
+function formatPurchaseDate(ts, hass = null) {
+  const num = Number(ts);
+  if (!Number.isFinite(num) || num <= 0) {
+    return null;
+  }
+  const dt = new Date(num);
+  if (Number.isNaN(dt.getTime())) {
+    return null;
+  }
+  const locale =
+    (typeof hass?.locale?.language === "string" && hass.locale.language.trim()) ||
+    (typeof navigator !== "undefined" && navigator.language) ||
+    "en-US";
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }).format(dt);
+  } catch (_) {
+    return dt.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+  }
+}
+
+function formatShortBucketDate(ts, mode, hass = null) {
+  const dt = new Date(ts);
+  const locale =
+    (typeof hass?.locale?.language === "string" && hass.locale.language.trim()) ||
+    (typeof navigator !== "undefined" && navigator.language) ||
+    "en-US";
+  try {
+    if (mode === "month") {
+      return new Intl.DateTimeFormat(locale, {
+        month: "short",
+        year: "2-digit",
+      }).format(dt);
+    }
+    return new Intl.DateTimeFormat(locale, {
+      month: "short",
+      day: "numeric",
+    }).format(dt);
+  } catch (_) {
+    return `${dt.getMonth() + 1}/${dt.getDate()}`;
+  }
+}
+
+function toLocalDateInputValue(ts) {
+  const d = new Date(ts);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function parseLocalDateInputBounds(startStr, endStr) {
+  const now = Date.now();
+  const parseParts = (raw) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(raw || "").trim());
+    if (!m) return null;
+    return {
+      y: Number(m[1]),
+      mo: Number(m[2]) - 1,
+      d: Number(m[3]),
+    };
+  };
+  const s = parseParts(startStr);
+  const e = parseParts(endStr);
+  let startMs = s
+    ? new Date(s.y, s.mo, s.d, 0, 0, 0, 0).getTime()
+    : now - 29 * DAY_MS;
+  let endMs = e
+    ? new Date(e.y, e.mo, e.d, 23, 59, 59, 999).getTime()
+    : now;
+  if (startMs > endMs) {
+    const tmp = startMs;
+    startMs = new Date(new Date(endMs).getFullYear(), new Date(endMs).getMonth(), new Date(endMs).getDate(), 0, 0, 0, 0).getTime();
+    endMs = new Date(new Date(tmp).getFullYear(), new Date(tmp).getMonth(), new Date(tmp).getDate(), 23, 59, 59, 999).getTime();
+  }
+  return { startMs, endMs };
+}
+
+function getEventShopperKey(ev) {
+  if (!ev || typeof ev !== "object") return null;
+  if (ev.user_id) return `uid:${ev.user_id}`;
+  if (ev.user_name) return `name:${ev.user_name}`;
+  return null;
+}
+
+function normalizePurchaseEvents(rawPurchases, fallbackLastPurchased = null) {
+  const purchases = [];
+  const seenPairs = new Set();
+  if (Array.isArray(rawPurchases)) {
+    for (const rawEv of rawPurchases) {
+      if (!rawEv || typeof rawEv !== "object") continue;
+      const ts = Number(rawEv.ts);
+      if (!Number.isFinite(ts) || ts <= 0) continue;
+      const roundedTs = Math.round(ts);
+      const chkId =
+        String(rawEv.checkout_id || "").trim() || `chk_${roundedTs.toString(16)}`;
+      const pairKey = `${chkId}:${roundedTs}`;
+      if (seenPairs.has(pairKey)) continue;
+      seenPairs.add(pairKey);
+      const rawQty = String(rawEv.quantity ?? "").trim();
+      const rawUid = rawEv.user_id ? String(rawEv.user_id).trim() : "";
+      purchases.push({
+        checkout_id: chkId,
+        ts: roundedTs,
+        store_id: String(rawEv.store_id || "").trim(),
+        store_name: String(rawEv.store_name || "").trim(),
+        quantity: rawQty.length > 0 ? rawQty : "1",
+        user_id: rawUid.length > 0 ? rawUid : null,
+        user_name: String(rawEv.user_name || "").trim(),
+      });
+    }
+  }
+  if (purchases.length === 0 && fallbackLastPurchased !== null && fallbackLastPurchased !== undefined) {
+    const fb = Number(fallbackLastPurchased);
+    if (Number.isFinite(fb) && fb > 0) {
+      const roundedFb = Math.round(fb);
+      purchases.push({
+        checkout_id: `legacy_${roundedFb.toString(16)}`,
+        ts: roundedFb,
+        store_id: "",
+        store_name: "",
+        quantity: "1",
+        user_id: null,
+        user_name: "",
+      });
+    }
+  }
+  purchases.sort((a, b) => a.ts - b.ts);
+  const capped =
+    purchases.length > MAX_PURCHASE_EVENTS_PER_ITEM
+      ? purchases.slice(-MAX_PURCHASE_EVENTS_PER_ITEM)
+      : purchases;
+  const lastPurchased = capped.length > 0 ? capped[capped.length - 1].ts : null;
+  return { purchases: capped, lastPurchased };
+}
+
+function createStarterFallbackState() {
+  const now = Date.now();
+  return {
+    lists: [
+      { id: "store_trader_joes", name: "Trader Joe's" },
+      { id: "store_costco", name: "Costco Wholesale" },
+      { id: "store_farmers_mkt", name: "Farmers Market" },
+    ],
+    history: [
+      {
+        key: "avocados",
+        name: "Avocados",
+        default_aisle_id: "produce",
+        last_purchased: now - DAY_MS * 1,
+        purchases: [
+          { checkout_id: "seed_chk_1", ts: now - DAY_MS * 19, store_id: "store_trader_joes", store_name: "Trader Joe's", quantity: "3", user_id: "local_user", user_name: "Household" },
+          { checkout_id: "seed_chk_2", ts: now - DAY_MS * 9, store_id: "store_trader_joes", store_name: "Trader Joe's", quantity: "3", user_id: "local_user", user_name: "Household" },
+          { checkout_id: "seed_chk_3", ts: now - DAY_MS * 1, store_id: "store_trader_joes", store_name: "Trader Joe's", quantity: "3", user_id: "local_user", user_name: "Household" },
+        ],
+      },
+      {
+        key: "oat milk",
+        name: "Oat Milk",
+        default_aisle_id: "dairy-eggs",
+        last_purchased: now - DAY_MS * 2,
+        purchases: [
+          { checkout_id: "seed_chk_4", ts: now - DAY_MS * 14, store_id: "store_trader_joes", store_name: "Trader Joe's", quantity: "2", user_id: "local_user", user_name: "Household" },
+          { checkout_id: "seed_chk_5", ts: now - DAY_MS * 2, store_id: "store_trader_joes", store_name: "Trader Joe's", quantity: "2", user_id: "local_user", user_name: "Household" },
+        ],
+      },
+      {
+        key: "sourdough bread",
+        name: "Sourdough Bread",
+        default_aisle_id: "bakery",
+        last_purchased: now - DAY_MS * 3,
+        purchases: [
+          { checkout_id: "seed_chk_6", ts: now - DAY_MS * 16, store_id: "store_trader_joes", store_name: "Trader Joe's", quantity: "1", user_id: "local_user", user_name: "Household" },
+          { checkout_id: "seed_chk_7", ts: now - DAY_MS * 3, store_id: "store_trader_joes", store_name: "Trader Joe's", quantity: "1", user_id: "local_user", user_name: "Household" },
+        ],
+      },
+      {
+        key: "coffee beans",
+        name: "Coffee Beans",
+        default_aisle_id: "beverages",
+        last_purchased: now - DAY_MS * 5,
+        purchases: [
+          { checkout_id: "seed_chk_8", ts: now - DAY_MS * 5, store_id: "store_costco", store_name: "Costco Wholesale", quantity: "1", user_id: "local_user", user_name: "Household" },
+        ],
+      },
+      {
+        key: "sparkling water",
+        name: "Sparkling Water",
+        default_aisle_id: "beverages",
+        last_purchased: now - DAY_MS * 6,
+        purchases: [
+          { checkout_id: "seed_chk_9", ts: now - DAY_MS * 21, store_id: "store_costco", store_name: "Costco Wholesale", quantity: "2", user_id: "local_user", user_name: "Household" },
+          { checkout_id: "seed_chk_10", ts: now - DAY_MS * 6, store_id: "store_costco", store_name: "Costco Wholesale", quantity: "2", user_id: "local_user", user_name: "Household" },
+        ],
+      },
+      {
+        key: "boneless chicken thighs",
+        name: "Boneless Chicken Thighs",
+        default_aisle_id: "meat-seafood",
+        last_purchased: now - DAY_MS * 8,
+        purchases: [
+          { checkout_id: "seed_chk_11", ts: now - DAY_MS * 8, store_id: "store_costco", store_name: "Costco Wholesale", quantity: "1.5 lb", user_id: "local_user", user_name: "Household" },
+        ],
+      },
+    ],
+  };
+}
+
+function normalizeHistoryState(raw) {
+  if (!raw || typeof raw !== "object") {
+    return { lists: [], history: [] };
+  }
+  const lists = Array.isArray(raw.lists)
+    ? raw.lists
+        .filter((s) => s && s.id)
+        .map((s) => ({
+          id: String(s.id),
+          name: String(s.name || "Store").trim() || "Store",
+        }))
+    : [];
+  const history = Array.isArray(raw.history)
+    ? raw.history
+        .filter((h) => h && typeof h.name === "string" && h.name.trim().length > 0)
+        .map((h) => {
+          const cleanName = h.name.trim();
+          const { purchases, lastPurchased } = normalizePurchaseEvents(
+            h.purchases,
+            h.last_purchased
+          );
+          return {
+            key: normalizeItemKey(h.key || cleanName),
+            name: cleanName,
+            default_aisle_id: String(h.default_aisle_id || "uncategorized"),
+            last_purchased: lastPurchased,
+            purchases,
+          };
+        })
+    : [];
+  return { lists, history };
+}
+
+function getStorageKey(cardId) {
+  return `${STORAGE_PREFIX}_${cardId || "default"}`;
+}
+
+function readLocalConfigOverride(cardId) {
+  try {
+    const raw = window.localStorage.getItem(getStorageKey(cardId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeLocalConfigOverride(cardId, config) {
+  try {
+    window.localStorage.setItem(getStorageKey(cardId), JSON.stringify(config));
+  } catch (_) {
+    // Ignore storage quota limits
+  }
+}
+
+function clearLocalConfigOverride(cardId) {
+  try {
+    window.localStorage.removeItem(getStorageKey(cardId));
+  } catch (_) {
+    // Ignore storage errors
+  }
+}
+
+function readLocalUserPrefs(userId) {
+  try {
+    const raw = window.localStorage.getItem(`${USER_PREFS_KEY}_${userId || "local_user"}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeLocalUserPrefs(userId, prefs) {
+  try {
+    window.localStorage.setItem(
+      `${USER_PREFS_KEY}_${userId || "local_user"}`,
+      JSON.stringify(prefs)
+    );
+  } catch (_) {
+    // Ignore storage errors
+  }
+}
+
+function readCachedUserState(userId) {
+  if (!userId) return null;
+  try {
+    const raw = window.localStorage.getItem(`${USER_STATE_CACHE_PREFIX}_${userId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.store_data ? parsed.store_data : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function readSandboxFallbackStore() {
+  try {
+    const raw = window.localStorage.getItem(SANDBOX_STORE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function readSessionLastUserId() {
+  try {
+    return window.sessionStorage.getItem(SESSION_LAST_UID_KEY) || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function sanitizeCardConfig(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const validRanges = new Set(RANGE_OPTIONS.map((r) => r.value));
+  const defaultRange = validRanges.has(src.default_range)
+    ? src.default_range
+    : DEFAULT_CONFIG.default_range;
+  const defaultChartMode =
+    src.default_chart_mode === "over_time" ? "over_time" : "by_item";
+  const heightMode = ["auto", "fullscreen", "fixed"].includes(src.height_mode)
+    ? src.height_mode
+    : "auto";
+  const rawHeight = Number(src.card_height);
+  const cardHeight = Number.isFinite(rawHeight)
+    ? Math.min(900, Math.max(320, Math.round(rawHeight)))
+    : DEFAULT_CONFIG.card_height;
+  const rawMaxBars = Number(src.max_bars);
+  const maxBars = Number.isFinite(rawMaxBars)
+    ? Math.min(50, Math.max(5, Math.round(rawMaxBars)))
+    : DEFAULT_CONFIG.max_bars;
+
+  return {
+    type: `custom:${CARD_TAG}`,
+    card_id: src.card_id || null,
+    title:
+      typeof src.title === "string" ? src.title : DEFAULT_CONFIG.title,
+    show_header:
+      src.show_header !== undefined
+        ? Boolean(src.show_header)
+        : DEFAULT_CONFIG.show_header,
+    height_mode: heightMode,
+    card_height: cardHeight,
+    compact_density: Boolean(src.compact_density),
+    default_range: defaultRange,
+    default_chart_mode: defaultChartMode,
+    max_bars: maxBars,
+  };
+}
+
+function findCardInLovelaceNode(node, matcher) {
+  if (!node || typeof node !== "object") return null;
+  if (Array.isArray(node.views)) {
+    for (const view of node.views) {
+      const found = findCardInLovelaceNode(view, matcher);
+      if (found) return found;
+    }
+  }
+  if (Array.isArray(node.sections)) {
+    for (const section of node.sections) {
+      const found = findCardInLovelaceNode(section, matcher);
+      if (found) return found;
+    }
+  }
+  for (const arrayKey of ["cards", "elements", "badges"]) {
+    if (Array.isArray(node[arrayKey])) {
+      for (let i = 0; i < node[arrayKey].length; i += 1) {
+        const child = node[arrayKey][i];
+        if (child && typeof child === "object" && matcher(child)) {
+          return child;
+        }
+        const nested = findCardInLovelaceNode(child, matcher);
+        if (nested) return nested;
+      }
+    }
+  }
+  if (node.card && typeof node.card === "object") {
+    if (matcher(node.card)) return node.card;
+    const nested = findCardInLovelaceNode(node.card, matcher);
+    if (nested) return nested;
+  }
+  return null;
+}
+
+function replaceCardInLovelaceNode(node, matcher, replacement) {
+  if (!node || typeof node !== "object") return false;
+  if (Array.isArray(node.views)) {
+    for (const view of node.views) {
+      if (replaceCardInLovelaceNode(view, matcher, replacement)) return true;
+    }
+  }
+  if (Array.isArray(node.sections)) {
+    for (const section of node.sections) {
+      if (replaceCardInLovelaceNode(section, matcher, replacement)) return true;
+    }
+  }
+  for (const arrayKey of ["cards", "elements", "badges"]) {
+    if (Array.isArray(node[arrayKey])) {
+      for (let i = 0; i < node[arrayKey].length; i += 1) {
+        const child = node[arrayKey][i];
+        if (child && typeof child === "object" && matcher(child)) {
+          node[arrayKey][i] = deepClone(replacement);
+          return true;
+        }
+        if (replaceCardInLovelaceNode(child, matcher, replacement)) return true;
+      }
+    }
+  }
+  if (node.card && typeof node.card === "object") {
+    if (matcher(node.card)) {
+      node.card = deepClone(replacement);
+      return true;
+    }
+    if (replaceCardInLovelaceNode(node.card, matcher, replacement)) return true;
+  }
+  return false;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Shared Visual Settings Editor (`aisle-flow-history-editor`)                */
+/* -------------------------------------------------------------------------- */
+
+const EDITOR_STYLES = `
+  :host {
+    display: block;
+    box-sizing: border-box;
+    color: var(--primary-text-color, #212121);
+    font-family: var(--paper-font-body1_-_font-family, inherit);
+  }
+  :host([data-pinkify="true"]) {
+    --primary-color: #ec4899;
+    --text-primary-color: #ffffff;
+    --primary-text-color: #4a1533;
+    --secondary-text-color: #8a3b64;
+    --card-background-color: #fff7fb;
+    --secondary-background-color: #fce7f3;
+    --divider-color: rgba(236, 72, 153, 0.25);
+  }
+  .editor-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .editor-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .editor-row.toggle-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+    background: var(--secondary-background-color, rgba(0, 0, 0, 0.03));
+  }
+  .editor-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .editor-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--primary-text-color, #212121);
+  }
+  .value-badge {
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--secondary-background-color, rgba(3, 169, 244, 0.12));
+    background: color-mix(in srgb, var(--primary-color, #03a9f4) 14%, transparent);
+    color: var(--primary-color, #03a9f4);
+  }
+  input[type="text"],
+  select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.18));
+    background: var(--card-background-color, var(--ha-card-background, #ffffff));
+    color: var(--primary-text-color, #212121);
+    font-size: 13.5px;
+    font-family: inherit;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--primary-color, #03a9f4);
+    cursor: pointer;
+  }
+  input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--primary-color, #03a9f4);
+    cursor: pointer;
+  }
+  .reset-btn {
+    margin-top: 4px;
+    padding: 9px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--error-color, #db4437);
+    background: transparent;
+    color: var(--error-color, #db4437);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+  .reset-btn:hover {
+    background: color-mix(in srgb, var(--error-color, #db4437) 10%, transparent);
+  }
+`;
+
+class AisleFlowHistoryEditor extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = deepClone(DEFAULT_CONFIG);
+    this._hass = null;
+    this._domBuilt = false;
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+  }
+
+  get hass() {
+    return this._hass;
+  }
+
+  connectedCallback() {
+    if (!this._domBuilt) {
+      this._buildDom();
+    }
+    this._syncControlValues();
+  }
+
+  setConfig(config) {
+    const cloned = deepClone(config || {});
+    const cardId = cloned.card_id || this._config?.card_id || null;
+    this._config = {
+      ...sanitizeCardConfig({
+        ...deepClone(DEFAULT_CONFIG),
+        ...cloned,
+      }),
+      card_id: cardId,
+    };
+    if (!this._domBuilt) {
+      this._buildDom();
+    }
+    this._syncControlValues();
+  }
+
+  _buildDom() {
+    this._domBuilt = true;
+    const styleEl = document.createElement("style");
+    styleEl.textContent = EDITOR_STYLES;
+
+    const form = document.createElement("div");
+    form.className = "editor-form";
+
+    for (const field of EDITOR_SCHEMA) {
+      if (field.type === "boolean") {
+        const row = document.createElement("label");
+        row.className = "editor-row toggle-row";
+        const lbl = document.createElement("span");
+        lbl.className = "editor-label";
+        lbl.textContent = field.label;
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.dataset.key = field.key;
+        input.addEventListener("change", () => {
+          this._emitChange({ [field.key]: input.checked });
+        });
+        row.append(lbl, input);
+        form.appendChild(row);
+      } else if (field.type === "range") {
+        const row = document.createElement("div");
+        row.className = "editor-row";
+        const top = document.createElement("div");
+        top.className = "editor-label-row";
+        const lbl = document.createElement("span");
+        lbl.className = "editor-label";
+        lbl.textContent = field.label;
+        const badge = document.createElement("span");
+        badge.className = "value-badge";
+        badge.dataset.badgeFor = field.key;
+        top.append(lbl, badge);
+
+        const slider = document.createElement("input");
+        slider.type = "range";
+        slider.min = String(field.min);
+        slider.max = String(field.max);
+        slider.step = String(field.step || 1);
+        slider.dataset.key = field.key;
+        const onRangeInput = () => {
+          const val = Number(slider.value);
+          badge.textContent = `${val}${field.unit || ""}`;
+          this._emitChange({ [field.key]: val });
+        };
+        slider.addEventListener("input", onRangeInput);
+        slider.addEventListener("change", onRangeInput);
+        row.append(top, slider);
+        form.appendChild(row);
+      } else if (field.type === "select") {
+        const row = document.createElement("div");
+        row.className = "editor-row";
+        const lbl = document.createElement("span");
+        lbl.className = "editor-label";
+        lbl.textContent = field.label;
+        const select = document.createElement("select");
+        select.dataset.key = field.key;
+        for (const optDef of field.options) {
+          const opt = document.createElement("option");
+          opt.value = optDef.value;
+          opt.textContent = optDef.label;
+          select.appendChild(opt);
+        }
+        select.addEventListener("change", () => {
+          this._emitChange({ [field.key]: select.value });
+        });
+        row.append(lbl, select);
+        form.appendChild(row);
+      } else {
+        const row = document.createElement("div");
+        row.className = "editor-row";
+        const lbl = document.createElement("span");
+        lbl.className = "editor-label";
+        lbl.textContent = field.label;
+        const input = document.createElement("input");
+        input.type = "text";
+        input.placeholder = field.placeholder || "";
+        input.dataset.key = field.key;
+        const onTextChange = () => {
+          this._emitChange({ [field.key]: input.value });
+        };
+        input.addEventListener("input", onTextChange);
+        input.addEventListener("change", onTextChange);
+        row.append(lbl, input);
+        form.appendChild(row);
+      }
+    }
+
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "reset-btn";
+    resetBtn.dataset.role = "reset-defaults";
+    resetBtn.textContent = "Reset to Defaults";
+    resetBtn.addEventListener("click", () => {
+      const preservedId = this._config?.card_id || null;
+      const resetCfg = {
+        ...deepClone(DEFAULT_CONFIG),
+        card_id: preservedId,
+      };
+      if (preservedId) {
+        clearLocalConfigOverride(preservedId);
+      }
+      this._config = resetCfg;
+      this._syncControlValues();
+      this.dispatchEvent(
+        new CustomEvent("config-changed", {
+          detail: { config: deepClone(resetCfg) },
+          bubbles: true,
+          composed: true,
+        })
+      );
+    });
+    form.appendChild(resetBtn);
+
+    this.shadowRoot.innerHTML = "";
+    this.shadowRoot.append(styleEl, form);
+  }
+
+  _syncControlValues() {
+    if (!this._domBuilt || !this.shadowRoot) return;
+    for (const field of EDITOR_SCHEMA) {
+      const el = this.shadowRoot.querySelector(`[data-key="${field.key}"]`);
+      if (!el) continue;
+      const val = this._config[field.key];
+      if (field.type === "boolean") {
+        el.checked = Boolean(val);
+      } else if (field.type === "range") {
+        el.value = String(val);
+        const badge = this.shadowRoot.querySelector(`[data-badge-for="${field.key}"]`);
+        if (badge) {
+          badge.textContent = `${val}${field.unit || ""}`;
+        }
+      } else if (field.type === "select") {
+        el.value = String(val);
+      } else if (this.shadowRoot.activeElement !== el) {
+        el.value = String(val ?? "");
+      }
+    }
+  }
+
+  _emitChange(patch) {
+    const updatedConfig = sanitizeCardConfig({
+      ...this._config,
+      ...patch,
+      card_id: this._config?.card_id || null,
+    });
+    this._config = updatedConfig;
+    if (updatedConfig.card_id) {
+      clearLocalConfigOverride(updatedConfig.card_id);
+    }
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config: deepClone(updatedConfig) },
+        bubbles: true,
+        composed: true,
+      })
+    );
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Main Custom Card (`aisle-flow-history`)                                    */
+/* -------------------------------------------------------------------------- */
+
+const CARD_STYLES = `
+  :host {
+    display: block;
+    box-sizing: border-box;
+    --afh-accent: var(--primary-color, #03a9f4);
+    --afh-on-accent: var(--text-primary-color, #ffffff);
+    --afh-bg: var(--ha-card-background, var(--card-background-color, #ffffff));
+    --afh-surface: var(--secondary-background-color, rgba(127, 127, 127, 0.08));
+    --afh-text: var(--primary-text-color, #212121);
+    --afh-muted: var(--secondary-text-color, #727272);
+    --afh-disabled: var(--disabled-text-color, #bdbdbd);
+    --afh-border: var(--ha-card-border-color, var(--divider-color, rgba(0, 0, 0, 0.12)));
+    --afh-icon: var(--state-icon-color, #44739e);
+    color: var(--afh-text);
+  }
+  :host([data-pinkify="true"]) {
+    color-scheme: light;
+    --primary-color: #ec4899;
+    --text-primary-color: #ffffff;
+    --afh-accent: #ec4899;
+    --afh-on-accent: #ffffff;
+    --afh-bg: #fff7fb;
+    --afh-surface: #fce7f3;
+    --afh-text: #4a1533;
+    --afh-muted: #8a3b64;
+    --afh-border: rgba(236, 72, 153, 0.24);
+    --afh-icon: #db2777;
+  }
+  ha-card {
+    position: relative;
+    overflow: hidden;
+    background: var(--afh-bg);
+    color: var(--afh-text);
+    border-radius: var(--ha-card-border-radius, 12px);
+    border: 1px solid var(--afh-border);
+    box-sizing: border-box;
+  }
+  :host([data-pinkify="true"]) ha-card {
+    background: linear-gradient(160deg, #fff5f9 0%, #fff8fc 52%, #faf0ff 100%);
+  }
+  :host([data-fullscreen="true"]) ha-card {
+    border-radius: 0;
+    border: none;
+  }
+  .viewport {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: var(--afh-card-height, 540px);
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  :host([data-fullscreen="true"]) .viewport {
+    height: calc(100vh - var(--header-height, 0px));
+    height: calc(100dvh - var(--header-height, 0px));
+  }
+
+  /* Zero-Lag Card Picker Static Preview */
+  .picker-preview {
+    display: none;
+    height: 180px;
+    padding: 14px 16px;
+    box-sizing: border-box;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--afh-bg);
+  }
+  :host([data-picker-preview="true"]) .picker-preview {
+    display: flex;
+  }
+  :host([data-picker-preview="true"]) .viewport,
+  :host([data-picker-preview="true"]) .drawer-backdrop,
+  :host([data-picker-preview="true"]) .settings-drawer {
+    display: none !important;
+  }
+  .picker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .picker-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--afh-text);
+  }
+  .picker-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--afh-surface);
+    background: color-mix(in srgb, var(--afh-accent) 14%, transparent);
+    color: var(--afh-accent);
+  }
+  .picker-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    height: 68px;
+    padding: 6px 8px 0;
+    border-bottom: 1px solid var(--afh-border);
+  }
+  .picker-bar {
+    flex: 1;
+    border-radius: 5px 5px 0 0;
+    background: var(--afh-accent);
+    opacity: 0.88;
+  }
+  .picker-rows {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11.5px;
+    color: var(--afh-muted);
+  }
+  .picker-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .picker-check-box {
+    width: 13px;
+    height: 13px;
+    border-radius: 3px;
+    background: var(--afh-accent);
+    color: var(--afh-on-accent);
+    font-size: 10px;
+    line-height: 13px;
+    text-align: center;
+    font-weight: 700;
+  }
+
+  /* Header & Controls */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px 8px;
+    border-bottom: 1px solid var(--afh-border);
+    flex-shrink: 0;
+  }
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+  .topbar-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--afh-surface);
+    background: color-mix(in srgb, var(--afh-accent) 14%, transparent);
+    color: var(--afh-accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .topbar-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--afh-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .mode-toggle {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 9px;
+    border: 1px solid var(--afh-border);
+    background: var(--afh-surface);
+  }
+  .mode-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--afh-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+    white-space: nowrap;
+  }
+  .mode-btn[data-active="true"] {
+    background: var(--afh-accent);
+    color: var(--afh-on-accent);
+  }
+  .settings-gear-btn {
+    appearance: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    border: 1px solid var(--afh-border);
+    background: var(--afh-surface);
+    color: var(--afh-icon);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0.82;
+    transition: opacity 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .settings-gear-btn:hover,
+  .settings-gear-btn:focus-visible {
+    opacity: 1;
+    border-color: var(--afh-accent);
+    color: var(--afh-accent);
+  }
+
+  .controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--afh-border);
+    background: var(--afh-surface);
+    background: color-mix(in srgb, var(--afh-surface) 60%, transparent);
+    flex-shrink: 0;
+  }
+  .range-pills {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .range-pill {
+    appearance: none;
+    border: 1px solid var(--afh-border);
+    background: var(--afh-bg);
+    color: var(--afh-muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+  }
+  .range-pill:hover {
+    border-color: var(--afh-accent);
+    color: var(--afh-text);
+  }
+  .range-pill[data-active="true"] {
+    border-color: var(--afh-accent);
+    background: var(--afh-accent);
+    color: var(--afh-on-accent);
+  }
+  .filter-selects {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .store-select {
+    padding: 4px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--afh-border);
+    background: var(--afh-bg);
+    color: var(--afh-text);
+    font-size: 12px;
+    font-weight: 500;
+    max-width: 155px;
+  }
+  .custom-dates-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--afh-border);
+    background: var(--afh-surface);
+    font-size: 12px;
+    color: var(--afh-muted);
+    flex-shrink: 0;
+  }
+  .custom-dates-row[hidden] {
+    display: none !important;
+  }
+  .date-field-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 600;
+  }
+  .date-input {
+    padding: 4px 7px;
+    border-radius: 7px;
+    border: 1px solid var(--afh-border);
+    background: var(--afh-bg);
+    color: var(--afh-text);
+    font-size: 12px;
+    font-family: inherit;
+  }
+
+  /* Scrollable Content Area */
+  .content-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-sizing: border-box;
+  }
+  .kpi-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--afh-muted);
+  }
+  .kpi-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .kpi-badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--afh-surface);
+    color: var(--afh-text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-badge.accent {
+    background: color-mix(in srgb, var(--afh-accent) 14%, transparent);
+    color: var(--afh-accent);
+  }
+
+  /* Graph Frame */
+  .graph-frame {
+    border: 1px solid var(--afh-border);
+    border-radius: 12px;
+    background: var(--afh-surface);
+    background: color-mix(in srgb, var(--afh-surface) 45%, var(--afh-bg));
+    padding: 10px 10px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .graph-scroll-x {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .chart-svg {
+    display: block;
+    width: 100%;
+    height: 196px;
+    overflow: visible;
+  }
+  .bar-group {
+    cursor: pointer;
+  }
+  .bar-rect {
+    fill: var(--afh-accent);
+    transition: opacity 0.14s ease;
+  }
+  .bar-group:hover .bar-rect,
+  .bar-group[data-selected="true"] .bar-rect {
+    opacity: 0.82;
+  }
+  .chart-detail-line {
+    min-height: 18px;
+    font-size: 11.5px;
+    color: var(--afh-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px;
+  }
+  .chart-empty {
+    height: 150px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--afh-muted);
+    font-size: 13px;
+    padding: 0 16px;
+  }
+
+  /* Read-Only Filterable Items Section */
+  .items-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .items-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .items-heading {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--afh-accent);
+  }
+  .bulk-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .mini-link-btn {
+    appearance: none;
+    border: 1px solid var(--afh-border);
+    background: var(--afh-bg);
+    color: var(--afh-muted);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .mini-link-btn:hover {
+    border-color: var(--afh-accent);
+    color: var(--afh-accent);
+  }
+  .items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .history-item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--afh-border);
+    background: var(--afh-bg);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.14s ease, opacity 0.14s ease, background-color 0.14s ease;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+  :host([data-compact="true"]) .history-item-row {
+    padding: 5px 10px;
+    min-height: 38px;
+  }
+  .history-item-row:hover {
+    border-color: var(--afh-accent);
+  }
+  .history-item-row[data-included="false"] {
+    opacity: 0.56;
+    background: var(--afh-surface);
+  }
+  .item-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+  }
+  .item-checkbox {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--afh-accent);
+    cursor: pointer;
+    flex-shrink: 0;
+    margin: 0;
+  }
+  .item-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+  }
+  .item-name-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .item-name-text {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--afh-text);
+    word-break: break-word;
+  }
+  .item-aisle-tag {
+    font-size: 11px;
+    color: var(--afh-muted);
+  }
+  .item-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    flex-shrink: 0;
+    text-align: right;
+  }
+  .count-pill {
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--afh-surface);
+    background: color-mix(in srgb, var(--afh-accent) 15%, transparent);
+    color: var(--afh-accent);
+  }
+  .last-date-text {
+    font-size: 11px;
+    color: var(--afh-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    max-width: 195px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .items-empty {
+    padding: 18px 12px;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--afh-muted);
+    border: 1px dashed var(--afh-border);
+    border-radius: 10px;
+  }
+
+  /* Live Settings Drawer (with strict closed-drawer shadow hygiene) */
+  .drawer-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.36);
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    transition: opacity 0.2s ease;
+    z-index: 20;
+  }
+  .drawer-backdrop[data-open="true"] {
+    opacity: 1;
+    pointer-events: auto;
+    visibility: visible;
+  }
+  .settings-drawer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(350px, 90%);
+    background: var(--afh-bg);
+    color: var(--afh-text);
+    border-left: 1px solid var(--afh-border);
+    transform: translateX(102%);
+    box-shadow: none;
+    pointer-events: none;
+    visibility: hidden;
+    transition: transform 0.22s cubic-bezier(0.2, 0, 0, 1), visibility 0.22s;
+    z-index: 21;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+  }
+  .settings-drawer[data-open="true"] {
+    transform: translateX(0);
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.22);
+    pointer-events: auto;
+    visibility: visible;
+  }
+  .drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--afh-border);
+    flex-shrink: 0;
+  }
+  .drawer-title {
+    font-size: 14.5px;
+    font-weight: 700;
+  }
+  .drawer-close-btn {
+    appearance: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--afh-border);
+    background: var(--afh-surface);
+    color: var(--afh-text);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .drawer-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .pinkify-pref-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1.5px solid rgba(236, 72, 153, 0.44);
+    background: linear-gradient(
+      135deg,
+      rgba(252, 231, 243, 0.42) 0%,
+      rgba(250, 232, 255, 0.42) 52%,
+      rgba(255, 237, 213, 0.36) 100%
+    );
+    cursor: pointer;
+    user-select: none;
+    box-sizing: border-box;
+  }
+  .pinkify-pref-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--afh-text);
+  }
+  .pinkify-pref-sub {
+    font-size: 11px;
+    color: var(--afh-muted);
+    margin-top: 2px;
+  }
+  .pinkify-checkbox {
+    width: 18px;
+    height: 18px;
+    accent-color: #ec4899;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+`;
+
+class AisleFlowHistoryCard extends HTMLElement {
+  static generateCardId() {
+    return `${CARD_PREFIX}_${Math.random().toString(36).slice(2, 9)}`;
+  }
+
+  static getStubConfig() {
+    return {
+      ...deepClone(DEFAULT_CONFIG),
+      card_id: this.generateCardId(),
+    };
+  }
+
+  static getConfigElement() {
+    return document.createElement(EDITOR_TAG);
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = deepClone(DEFAULT_CONFIG);
+    this._hass = null;
+    this._isPanel = false;
+    this._pickerPreviewMode = false;
+    this._domBuilt = false;
+    this._drawerOpen = false;
+    this._stateData = { lists: [], history: [] };
+    this._backendStatus = "idle";
+    this._backendHydrated = false;
+    this._subscribedConnection = null;
+    this._unsubBackend = null;
+    this._broadcastChannel = null;
+    this._instanceId = generateEntityId("afh");
+    this._userPinkify = false;
+    this._userShowLp = false;
+    this._loadedPrefsForUser = null;
+    this._activeRange = DEFAULT_CONFIG.default_range;
+    this._activeChartMode = DEFAULT_CONFIG.default_chart_mode;
+    this._rangeUserTouched = false;
+    this._chartModeUserTouched = false;
+    this._selectedStoreId = "all";
+    this._selectedShopperKey = "all";
+    this._householdUsersMap = new Map();
+    this._householdUsersFetchedForConn = null;
+    this._customStartStr = toLocalDateInputValue(Date.now() - 29 * DAY_MS);
+    this._customEndStr = toLocalDateInputValue(Date.now());
+    this._hiddenItemKeys = new Set();
+    this._activeBarDetail = "";
+    this._resizeObserver = null;
+    this._lastGraphWidth = 0;
+    this._saveDebounceTimer = null;
+    this._postLayoutTimer = null;
+    this._boundResize = () => this._syncViewportSizing();
+    this._boundKeyDown = (ev) => {
+      if (ev.key === "Escape" && this._drawerOpen) {
+        this._toggleDrawer(false);
+      }
+    };
+    this._resolveAssetUrl = (rel) => resolveAssetUrl(rel, this._hass);
+  }
+
+  set isPanel(val) {
+    this._isPanel = Boolean(val);
+    if (this.isConnected && !this._pickerPreviewMode) {
+      this._syncViewportSizing();
+    }
+  }
+
+  get isPanel() {
+    return this._isPanel;
+  }
+
+  getCardSize() {
+    return Math.max(4, Math.round((Number(this._config.card_height) || 540) / 50));
+  }
+
+  getGridOptions() {
+    return {
+      columns: 12,
+      min_columns: 6,
+      rows: 8,
+      min_rows: 5,
+    };
+  }
+
+  setConfig(config) {
+    const cloned = deepClone(config || {});
+    const cardId = cloned.card_id || this._config?.card_id || "default";
+    const localOverrides = readLocalConfigOverride(cardId) || {};
+    const merged = sanitizeCardConfig({
+      ...deepClone(DEFAULT_CONFIG),
+      ...cloned,
+      ...localOverrides,
+      card_id: cardId,
+    });
+    this._config = merged;
+    if (!this._rangeUserTouched) {
+      this._activeRange = merged.default_range;
+    }
+    if (!this._chartModeUserTouched) {
+      this._activeChartMode = merged.default_chart_mode;
+    }
+
+    if (this.isConnected && !this._pickerPreviewMode && this._domBuilt) {
+      this._applyConfigToView();
+    }
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this.isConnected || this._pickerPreviewMode) {
+      return;
+    }
+    const uid = this._getCurrentUserId();
+    if (uid && this._loadedPrefsForUser !== uid) {
+      this._loadUserPrefs(uid);
+    }
+    if (!this._backendHydrated) {
+      const cached = readCachedUserState(uid || readSessionLastUserId());
+      if (cached) {
+        this._stateData = normalizeHistoryState(cached);
+        this._renderView();
+      }
+    }
+    this._ensureBackendSubscription();
+    this._fetchHouseholdUsers();
+    this._syncViewportSizing();
+  }
+
+  get hass() {
+    return this._hass;
+  }
+
+  connectedCallback() {
+    this._pickerPreviewMode = this._isInsideCardPicker();
+    if (!this._domBuilt) {
+      this._buildDom();
+    }
+    this.dataset.pickerPreview = String(this._pickerPreviewMode);
+    if (this._pickerPreviewMode) {
+      return;
+    }
+
+    this._setupBroadcastChannel();
+    if (typeof window !== "undefined") {
+      window.addEventListener("resize", this._boundResize);
+      window.addEventListener("keydown", this._boundKeyDown);
+    }
+    if (!this._resizeObserver && typeof ResizeObserver === "function") {
+      const graphMount = this.shadowRoot?.querySelector('[data-role="graph-mount"]');
+      if (graphMount) {
+        this._resizeObserver = new ResizeObserver((entries) => {
+          const w = Math.round(entries[0]?.contentRect?.width || 0);
+          if (w > 40 && Math.abs(w - this._lastGraphWidth) >= 6) {
+            this._lastGraphWidth = w;
+            requestAnimationFrame(() => {
+              if (this.isConnected && !this._pickerPreviewMode) {
+                this._renderView();
+              }
+            });
+          }
+        });
+        this._resizeObserver.observe(graphMount);
+      }
+    }
+
+    const uid = this._getCurrentUserId();
+    if (uid) {
+      this._loadUserPrefs(uid);
+    }
+    if (!this._backendHydrated) {
+      const cached = readCachedUserState(uid || readSessionLastUserId());
+      if (cached) {
+        this._stateData = normalizeHistoryState(cached);
+      }
+    }
+    this._applyConfigToView();
+    this._ensureBackendSubscription();
+    this._fetchHouseholdUsers();
+
+    requestAnimationFrame(() => {
+      if (this.isConnected && !this._pickerPreviewMode) {
+        this._syncViewportSizing();
+      }
+    });
+    clearTimeout(this._postLayoutTimer);
+    this._postLayoutTimer = setTimeout(() => {
+      if (this.isConnected && !this._pickerPreviewMode) {
+        this._syncViewportSizing();
+      }
+    }, 180);
+  }
+
+  disconnectedCallback() {
+    clearTimeout(this._postLayoutTimer);
+    if (this._resizeObserver) {
+      this._resizeObserver.disconnect();
+      this._resizeObserver = null;
+    }
+    if (typeof window !== "undefined") {
+      window.removeEventListener("resize", this._boundResize);
+      window.removeEventListener("keydown", this._boundKeyDown);
+    }
+    if (this._broadcastChannel) {
+      try {
+        this._broadcastChannel.close();
+      } catch (_) {}
+      this._broadcastChannel = null;
+    }
+    this._teardownBackendSubscription();
+  }
+
+  _isInsideCardPicker() {
+    let node = this;
+    while (node) {
+      const tag = String(node.tagName || "").toUpperCase();
+      if (tag === "HUI-CARD-PICKER" || tag.endsWith("-CARD-PICKER")) {
+        return true;
+      }
+      const root = typeof node.getRootNode === "function" ? node.getRootNode() : null;
+      node = node.parentElement || (root && root !== document ? root.host : null);
+    }
+    return false;
+  }
+
+  _isInsideEditDialog() {
+    let node = this;
+    while (node) {
+      const tag = String(node.tagName || "").toUpperCase();
+      if (
+        tag === "HUI-DIALOG-EDIT-CARD" ||
+        tag === "HA-DIALOG" ||
+        tag === "HUI-CARD-PREVIEW"
+      ) {
+        return true;
+      }
+      const root = typeof node.getRootNode === "function" ? node.getRootNode() : null;
+      node = node.parentElement || (root && root !== document ? root.host : null);
+    }
+    return false;
+  }
+
+  _isFullHeightActive() {
+    if (this._isInsideEditDialog()) return false;
+    const mode = this._config.height_mode || "auto";
+    if (mode === "fixed") return false;
+    if (mode === "fullscreen") return true;
+    if (this._isPanel || this.hasAttribute("ispanel")) return true;
+
+    let node = this;
+    while (node) {
+      const tag = String(node.tagName || "").toUpperCase();
+      if (
+        tag === "HUI-PANEL-VIEW" ||
+        tag === "HC-LOVELACE" ||
+        tag === "HC-MAIN" ||
+        node.isPanel === true
+      ) {
+        return true;
+      }
+      const root = typeof node.getRootNode === "function" ? node.getRootNode() : null;
+      node = node.parentElement || (root && root !== document ? root.host : null);
+    }
+
+    if (
+      typeof document !== "undefined" &&
+      document.querySelector("hc-main, hc-lovelace")
+    ) {
+      return true;
+    }
+    if (
+      typeof navigator !== "undefined" &&
+      /(?:CrKey|Fuchsia)/i.test(navigator.userAgent || "")
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  _syncViewportSizing() {
+    if (!this._domBuilt || this._pickerPreviewMode) return;
+    const full = this._isFullHeightActive();
+    this.dataset.fullscreen = String(full);
+    const viewport = this.shadowRoot?.querySelector('[data-role="viewport"]');
+    if (!viewport) return;
+    this.style.setProperty("--afh-card-height", `${this._config.card_height || 540}px`);
+    if (full && typeof window !== "undefined") {
+      const rect = this.getBoundingClientRect();
+      if (rect.top >= 0 && rect.top <= 160 && window.innerHeight > 220) {
+        viewport.style.height = `${Math.max(260, Math.round(window.innerHeight - rect.top))}px`;
+        return;
+      }
+    }
+    viewport.style.height = "";
+  }
+
+  _getCurrentUserId() {
+    if (this._hass?.user?.id) {
+      return String(this._hass.user.id);
+    }
+    return "local_user";
+  }
+
+  _getCurrentUserName() {
+    if (this._hass?.user?.name) {
+      return String(this._hass.user.name);
+    }
+    return "Your Account";
+  }
+
+  async _loadUserPrefs(userId) {
+    this._loadedPrefsForUser = userId;
+    const localPrefs = readLocalUserPrefs(userId);
+    if (localPrefs && typeof localPrefs === "object") {
+      if (typeof localPrefs.pinkify_theme === "boolean") {
+        this._userPinkify = Boolean(localPrefs.pinkify_theme);
+      }
+      if (typeof localPrefs.show_last_purchased_on_list === "boolean") {
+        this._userShowLp = Boolean(localPrefs.show_last_purchased_on_list);
+      }
+    }
+    this._applyPinkifyState();
+
+    if (this._hass?.callWS && userId !== "local_user") {
+      try {
+        const res = await this._hass.callWS({
+          type: "frontend/get_user_data",
+          key: USER_PREFS_KEY,
+        });
+        if (res?.value && typeof res.value === "object") {
+          if (typeof res.value.pinkify_theme === "boolean") {
+            this._userPinkify = Boolean(res.value.pinkify_theme);
+          }
+          if (typeof res.value.show_last_purchased_on_list === "boolean") {
+            this._userShowLp = Boolean(res.value.show_last_purchased_on_list);
+          }
+          writeLocalUserPrefs(userId, {
+            pinkify_theme: this._userPinkify,
+            show_last_purchased_on_list: this._userShowLp,
+          });
+          this._applyPinkifyState();
+        }
+      } catch (_) {}
+    }
+  }
+
+  async _saveUserPinkify(enabled) {
+    const userId = this._getCurrentUserId();
+    this._userPinkify = Boolean(enabled);
+    const payload = {
+      pinkify_theme: this._userPinkify,
+      show_last_purchased_on_list: Boolean(this._userShowLp),
+    };
+    writeLocalUserPrefs(userId, payload);
+    this._applyPinkifyState();
+
+    if (this._broadcastChannel) {
+      try {
+        this._broadcastChannel.postMessage({
+          type: "user_prefs",
+          sender: this._instanceId,
+          user_id: userId,
+          prefs: payload,
+        });
+      } catch (_) {}
+    }
+
+    if (this._hass?.callWS && userId !== "local_user") {
+      try {
+        await this._hass.callWS({
+          type: "frontend/set_user_data",
+          key: USER_PREFS_KEY,
+          value: payload,
+        });
+      } catch (err) {
+        console.debug(`[${CARD_TAG}] Per-user prefs WS fallback:`, err?.message || err);
+      }
+    }
+  }
+
+  _applyPinkifyState() {
+    const active = Boolean(this._userPinkify);
+    this.dataset.pinkify = String(active);
+    const editor = this.shadowRoot?.querySelector('[data-role="live-editor"]');
+    if (editor) {
+      editor.dataset.pinkify = String(active);
+    }
+    const cb = this.shadowRoot?.querySelector('[data-role="pinkify-checkbox"]');
+    if (cb) {
+      cb.checked = active;
+    }
+  }
+
+  _setupBroadcastChannel() {
+    if (this._broadcastChannel || typeof BroadcastChannel !== "function") return;
+    try {
+      this._broadcastChannel = new BroadcastChannel(SYNC_CHANNEL_NAME);
+      this._broadcastChannel.onmessage = (ev) => {
+        const msg = ev.data;
+        if (!msg || msg.sender === this._instanceId) return;
+        if (
+          msg.type === "user_prefs" &&
+          msg.user_id === this._getCurrentUserId() &&
+          msg.prefs &&
+          typeof msg.prefs === "object"
+        ) {
+          if (typeof msg.prefs.pinkify_theme === "boolean") {
+            this._userPinkify = Boolean(msg.prefs.pinkify_theme);
+            this._applyPinkifyState();
+          }
+          if (typeof msg.prefs.show_last_purchased_on_list === "boolean") {
+            this._userShowLp = Boolean(msg.prefs.show_last_purchased_on_list);
+          }
+          return;
+        }
+        if (
+          (msg.type === "user_state_cache" || msg.type === "sandbox_store") &&
+          msg.store_data
+        ) {
+          if (msg.type === "sandbox_store" && this._backendStatus === "connected") {
+            return;
+          }
+          this._stateData = normalizeHistoryState(msg.store_data);
+          this._renderView();
+        }
+      };
+    } catch (_) {
+      this._broadcastChannel = null;
+    }
+  }
+
+  _teardownBackendSubscription() {
+    const prevConn = this._subscribedConnection;
+    const prevUnsub = this._unsubBackend;
+    this._subscribedConnection = null;
+    this._unsubBackend = null;
+    this._householdUsersFetchedForConn = null;
+    if (
+      typeof prevUnsub === "function" &&
+      prevConn?.connected !== false &&
+      this._hass?.connected !== false
+    ) {
+      try {
+        Promise.resolve(prevUnsub()).catch(() => {});
+      } catch (_) {}
+    }
+    if (this._backendStatus === "connected" || this._backendStatus === "connecting") {
+      this._backendStatus = "idle";
+    }
+  }
+
+  async _fetchHouseholdUsers() {
+    if (
+      this._pickerPreviewMode ||
+      !this.isConnected ||
+      typeof this._hass?.callWS !== "function"
+    ) {
+      return;
+    }
+    const activeConn = this._hass.connection || this._hass;
+    if (this._householdUsersFetchedForConn === activeConn) {
+      return;
+    }
+    this._householdUsersFetchedForConn = activeConn;
+    try {
+      const users = await this._hass.callWS({ type: "aisle_flow/household_users" });
+      if (Array.isArray(users)) {
+        const nextMap = new Map();
+        for (const u of users) {
+          if (u && u.id) {
+            nextMap.set(String(u.id), String(u.name || u.id));
+          }
+        }
+        this._householdUsersMap = nextMap;
+        if (this.isConnected && !this._pickerPreviewMode) {
+          this._renderView();
+        }
+      }
+    } catch (_) {
+      // Ignore in standalone fallback or before integration loads
+    }
+  }
+
+  _ensureBackendSubscription() {
+    if (this._pickerPreviewMode || !this.isConnected || !this._hass) return;
+
+    if (typeof this._hass?.connection?.subscribeMessage !== "function") {
+      if (this._backendStatus === "idle") {
+        this._backendStatus = "unavailable";
+        this._backendHydrated = true;
+        const fallback = readSandboxFallbackStore() || createStarterFallbackState();
+        this._stateData = normalizeHistoryState(fallback);
+        this._renderView();
+      }
+      return;
+    }
+
+    if (
+      this._subscribedConnection === this._hass.connection &&
+      (this._backendStatus === "connecting" || this._backendStatus === "connected")
+    ) {
+      return;
+    }
+
+    if (this._unsubBackend) {
+      const oldUnsub = this._unsubBackend;
+      this._unsubBackend = null;
+      try {
+        Promise.resolve(oldUnsub()).catch(() => {});
+      } catch (_) {}
+    }
+
+    const activeConn = this._hass.connection;
+    this._subscribedConnection = activeConn;
+    this._backendStatus = "connecting";
+
+    try {
+      activeConn
+        .subscribeMessage(
+          (payload) => {
+            if (this._subscribedConnection !== activeConn) return;
+            this._backendHydrated = true;
+            this._backendStatus = "connected";
+            this._stateData = normalizeHistoryState(payload);
+            this._renderView();
+          },
+          { type: "aisle_flow/subscribe" }
+        )
+        .then((unsub) => {
+          if (!this.isConnected || this._subscribedConnection !== activeConn) {
+            try {
+              Promise.resolve(unsub()).catch(() => {});
+            } catch (_) {}
+            return;
+          }
+          this._unsubBackend = unsub;
+        })
+        .catch((err) => {
+          if (this._subscribedConnection !== activeConn) return;
+          const code = String(err?.code || "");
+          const msg = String(err?.message || "");
+          if (code === "unknown_command" || /unknown command/i.test(msg)) {
+            this._backendStatus = "unavailable";
+            this._backendHydrated = true;
+            const fallback = readSandboxFallbackStore() || createStarterFallbackState();
+            this._stateData = normalizeHistoryState(fallback);
+            this._renderView();
+          } else {
+            this._subscribedConnection = null;
+            this._backendStatus = "idle";
+          }
+        });
+    } catch (_) {
+      this._subscribedConnection = null;
+      this._backendStatus = "idle";
+    }
+  }
+
+  _buildDom() {
+    this._domBuilt = true;
+    this.shadowRoot.innerHTML = `
+      <style>${CARD_STYLES}</style>
+      <ha-card>
+        <div class="picker-preview" data-role="picker-preview" aria-hidden="true">
+          <div class="picker-header">
+            <span class="picker-title">Aisle Flow History</span>
+            <span class="picker-pill">Month \u00b7 Bar Graph</span>
+          </div>
+          <div class="picker-bars">
+            <div class="picker-bar" style="height:92%"></div>
+            <div class="picker-bar" style="height:68%"></div>
+            <div class="picker-bar" style="height:64%"></div>
+            <div class="picker-bar" style="height:48%"></div>
+            <div class="picker-bar" style="height:36%"></div>
+            <div class="picker-bar" style="height:28%"></div>
+          </div>
+          <div class="picker-rows">
+            <span class="picker-check"><span class="picker-check-box">\u2713</span> Avocados (3\u00d7)</span>
+            <span class="picker-check"><span class="picker-check-box">\u2713</span> Oat Milk (2\u00d7)</span>
+          </div>
+        </div>
+
+        <div class="viewport" data-role="viewport">
+          <header class="topbar" data-role="topbar">
+            <div class="topbar-left">
+              <span class="topbar-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                  <path d="M3 13h4v8H3v-8Zm7-6h4v14h-4V7Zm7-4h4v18h-4V3Z"/>
+                </svg>
+              </span>
+              <span class="topbar-title" data-role="card-title">Purchase History</span>
+            </div>
+            <div class="topbar-right">
+              <div class="mode-toggle" data-role="chart-mode-toggle" role="group" aria-label="Graph View Mode">
+                <button type="button" class="mode-btn" data-mode="by_item" data-active="true">By Item</button>
+                <button type="button" class="mode-btn" data-mode="over_time" data-active="false">Over Time</button>
+              </div>
+              <button
+                type="button"
+                class="settings-gear-btn"
+                data-role="settings-gear"
+                aria-label="Card Settings"
+                title="Card Settings"
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                  <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58ZM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2Z"/>
+                </svg>
+              </button>
+            </div>
+          </header>
+
+          <div class="controls-bar">
+            <div class="range-pills" data-role="range-pills" role="group" aria-label="Time Range"></div>
+            <div class="filter-selects">
+              <select class="store-select" data-role="store-filter" aria-label="Filter by Store"></select>
+              <select class="store-select" data-role="shopper-filter" aria-label="Filter by Shopper"></select>
+            </div>
+          </div>
+
+          <div class="custom-dates-row" data-role="custom-dates-row" hidden>
+            <label class="date-field-label">
+              From
+              <input type="date" class="date-input" data-role="custom-start" />
+            </label>
+            <label class="date-field-label">
+              To
+              <input type="date" class="date-input" data-role="custom-end" />
+            </label>
+          </div>
+
+          <main class="content-scroll" data-role="content-scroll">
+            <div class="kpi-strip" data-role="kpi-strip"></div>
+            <section class="graph-frame" data-role="graph-frame">
+              <div class="graph-scroll-x" data-role="graph-mount"></div>
+              <div class="chart-detail-line" data-role="chart-detail"></div>
+            </section>
+            <section class="items-section">
+              <div class="items-header">
+                <span class="items-heading" data-role="items-heading">Purchased Items</span>
+                <div class="bulk-btns" data-role="bulk-btns">
+                  <button type="button" class="mini-link-btn" data-role="check-all-items">All On</button>
+                  <button type="button" class="mini-link-btn" data-role="uncheck-all-items">Hide All</button>
+                </div>
+              </div>
+              <div class="items-list" data-role="history-items-list"></div>
+            </section>
+          </main>
+        </div>
+
+        <div class="drawer-backdrop" data-role="drawer-backdrop" data-open="false"></div>
+        <aside class="settings-drawer" data-role="settings-drawer" data-open="false" aria-label="Card Settings Drawer">
+          <div class="drawer-header">
+            <span class="drawer-title">History Card Settings</span>
+            <button type="button" class="drawer-close-btn" data-role="settings-close" aria-label="Close Settings">&times;</button>
+          </div>
+          <div class="drawer-body" data-role="drawer-body">
+            <div data-role="user-prefs-mount"></div>
+            <div data-role="live-editor-mount"></div>
+          </div>
+        </aside>
+      </ha-card>
+    `;
+
+    const rangeWrap = this.shadowRoot.querySelector('[data-role="range-pills"]');
+    for (const opt of RANGE_OPTIONS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "range-pill";
+      btn.dataset.range = opt.value;
+      btn.textContent = opt.label;
+      btn.addEventListener("click", () => {
+        this._rangeUserTouched = true;
+        this._activeRange = opt.value;
+        this._activeBarDetail = "";
+        this._renderView();
+      });
+      rangeWrap.appendChild(btn);
+    }
+
+    for (const modeBtn of this.shadowRoot.querySelectorAll('[data-role="chart-mode-toggle"] .mode-btn')) {
+      modeBtn.addEventListener("click", () => {
+        this._chartModeUserTouched = true;
+        this._activeChartMode = modeBtn.dataset.mode === "over_time" ? "over_time" : "by_item";
+        this._activeBarDetail = "";
+        this._renderView();
+      });
+    }
+
+    const storeFilter = this.shadowRoot.querySelector('[data-role="store-filter"]');
+    storeFilter.addEventListener("change", () => {
+      this._selectedStoreId = storeFilter.value || "all";
+      this._activeBarDetail = "";
+      this._renderView();
+    });
+
+    const shopperFilter = this.shadowRoot.querySelector('[data-role="shopper-filter"]');
+    shopperFilter.addEventListener("change", () => {
+      this._selectedShopperKey = shopperFilter.value || "all";
+      this._activeBarDetail = "";
+      this._renderView();
+    });
+
+    const startInput = this.shadowRoot.querySelector('[data-role="custom-start"]');
+    const endInput = this.shadowRoot.querySelector('[data-role="custom-end"]');
+    startInput.value = this._customStartStr;
+    endInput.value = this._customEndStr;
+    startInput.addEventListener("change", () => {
+      if (startInput.value) {
+        this._customStartStr = startInput.value;
+        this._renderView();
+      }
+    });
+    endInput.addEventListener("change", () => {
+      if (endInput.value) {
+        this._customEndStr = endInput.value;
+        this._renderView();
+      }
+    });
+
+    this.shadowRoot.querySelector('[data-role="check-all-items"]').addEventListener("click", () => {
+      this._hiddenItemKeys.clear();
+      this._activeBarDetail = "";
+      this._renderView();
+    });
+
+    this.shadowRoot.querySelector('[data-role="uncheck-all-items"]').addEventListener("click", () => {
+      const { itemsInRange } = this._computeFilteredData();
+      for (const it of itemsInRange) {
+        this._hiddenItemKeys.add(it.key);
+      }
+      this._activeBarDetail = "";
+      this._renderView();
+    });
+
+    this.shadowRoot.querySelector('[data-role="settings-gear"]').addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      this._toggleDrawer(!this._drawerOpen);
+    });
+    this.shadowRoot.querySelector('[data-role="settings-close"]').addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      this._toggleDrawer(false);
+    });
+    this.shadowRoot.querySelector('[data-role="drawer-backdrop"]').addEventListener("click", () => {
+      this._toggleDrawer(false);
+    });
+  }
+
+  _toggleDrawer(open) {
+    this._drawerOpen = Boolean(open);
+    if (this._drawerOpen) {
+      this._mountDrawerContents();
+    }
+    const drawer = this.shadowRoot?.querySelector('[data-role="settings-drawer"]');
+    const backdrop = this.shadowRoot?.querySelector('[data-role="drawer-backdrop"]');
+    if (drawer) drawer.dataset.open = String(this._drawerOpen);
+    if (backdrop) backdrop.dataset.open = String(this._drawerOpen);
+  }
+
+  _mountDrawerContents() {
+    const prefsMount = this.shadowRoot?.querySelector('[data-role="user-prefs-mount"]');
+    if (prefsMount) {
+      prefsMount.innerHTML = "";
+      const card = document.createElement("label");
+      card.className = "pinkify-pref-card";
+      const copy = document.createElement("div");
+      const title = document.createElement("div");
+      title.className = "pinkify-pref-title";
+      title.textContent = '"Pink-ify" Theme';
+      const sub = document.createElement("div");
+      sub.className = "pinkify-pref-sub";
+      sub.textContent = `Personal to ${this._getCurrentUserName()} \u00b7 Syncs across Aisle Flow cards`;
+      copy.append(title, sub);
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.className = "pinkify-checkbox";
+      cb.dataset.role = "pinkify-checkbox";
+      cb.checked = Boolean(this._userPinkify);
+      cb.addEventListener("change", () => {
+        this._saveUserPinkify(cb.checked);
+      });
+      card.append(copy, cb);
+      prefsMount.appendChild(card);
+    }
+
+    const editorMount = this.shadowRoot?.querySelector('[data-role="live-editor-mount"]');
+    if (editorMount) {
+      let editor = editorMount.querySelector('[data-role="live-editor"]');
+      if (!editor) {
+        editor = document.createElement(EDITOR_TAG);
+        editor.dataset.role = "live-editor";
+        editor.hass = this._hass;
+        editor.addEventListener("config-changed", (ev) => {
+          this._handleLiveEditorConfigChanged(ev);
+        });
+        editorMount.appendChild(editor);
+      }
+      editor.dataset.pinkify = String(Boolean(this._userPinkify));
+      editor.hass = this._hass;
+      editor.setConfig(this._config);
+    }
+  }
+
+  _handleLiveEditorConfigChanged(ev) {
+    ev.stopPropagation();
+    const incoming = ev.detail?.config;
+    if (!incoming) return;
+    const prevDefaultRange = this._config.default_range;
+    const prevDefaultMode = this._config.default_chart_mode;
+    const cardId = incoming.card_id || this._config.card_id || "default";
+    this._config = sanitizeCardConfig({
+      ...incoming,
+      card_id: cardId,
+    });
+    if (this._config.default_range !== prevDefaultRange) {
+      this._rangeUserTouched = false;
+      this._activeRange = this._config.default_range;
+    }
+    if (this._config.default_chart_mode !== prevDefaultMode) {
+      this._chartModeUserTouched = false;
+      this._activeChartMode = this._config.default_chart_mode;
+    }
+    this._applyConfigToView();
+    writeLocalConfigOverride(cardId, this._config);
+
+    clearTimeout(this._saveDebounceTimer);
+    this._saveDebounceTimer = setTimeout(() => {
+      this._persistConfigToLovelace();
+    }, SAVE_DEBOUNCE_MS);
+  }
+
+  _resolveDashboardUrlPath() {
+    let node = this;
+    while (node) {
+      if (typeof node.lovelacePath === "string" && node.lovelacePath.length > 0) {
+        return node.lovelacePath === "lovelace" ? null : node.lovelacePath;
+      }
+      if (node.lovelace && typeof node.lovelace.urlPath === "string") {
+        return node.lovelace.urlPath === "lovelace" ? null : node.lovelace.urlPath;
+      }
+      const root = typeof node.getRootNode === "function" ? node.getRootNode() : null;
+      node = node.parentElement || (root && root !== document ? root.host : null);
+    }
+    const segments = (window.location?.pathname || "").split("/").filter(Boolean);
+    if (segments.length === 0 || segments[0] === "lovelace" || segments[0].endsWith(".html")) {
+      return null;
+    }
+    return segments[0];
+  }
+
+  async _persistConfigToLovelace() {
+    if (typeof this._hass?.callWS !== "function") return;
+    const previousCardId = this._config.card_id || "default";
+    const urlPath = this._resolveDashboardUrlPath();
+    try {
+      const rawTree = await this._hass.callWS({
+        type: "lovelace/config",
+        url_path: urlPath,
+      });
+      const updatedTree = deepClone(rawTree);
+      const exactMatch =
+        this._config.card_id &&
+        this._config.card_id !== "default" &&
+        findCardInLovelaceNode(
+          updatedTree,
+          (c) => c.card_id === this._config.card_id && c.type === `custom:${CARD_TAG}`
+        );
+
+      let saved = false;
+      if (exactMatch) {
+        saved = replaceCardInLovelaceNode(
+          updatedTree,
+          (c) => c.card_id === this._config.card_id && c.type === `custom:${CARD_TAG}`,
+          this._config
+        );
+      } else {
+        const freshId =
+          this._config.card_id && this._config.card_id !== "default"
+            ? this._config.card_id
+            : AisleFlowHistoryCard.generateCardId();
+        this._config = {
+          ...this._config,
+          card_id: freshId,
+        };
+        saved = replaceCardInLovelaceNode(
+          updatedTree,
+          (c) => c.type === `custom:${CARD_TAG}` && (!c.card_id || c.card_id === previousCardId),
+          this._config
+        );
+      }
+
+      if (saved) {
+        await this._hass.callWS({
+          type: "lovelace/config/save",
+          url_path: urlPath,
+          config: updatedTree,
+        });
+        clearLocalConfigOverride(previousCardId);
+        clearLocalConfigOverride(this._config.card_id);
+      }
+    } catch (err) {
+      console.debug(`[${CARD_TAG}] Lovelace config save fallback (localStorage kept):`, err?.message || err);
+    }
+  }
+
+  _applyConfigToView() {
+    if (!this._domBuilt || this._pickerPreviewMode) return;
+    this.dataset.compact = String(Boolean(this._config.compact_density));
+    this._applyPinkifyState();
+    this._syncViewportSizing();
+    this._renderView();
+  }
+
+  _resolveActiveWindow() {
+    const now = Date.now();
+    if (this._activeRange === "custom") {
+      return parseLocalDateInputBounds(this._customStartStr, this._customEndStr);
+    }
+    const def = RANGE_OPTIONS.find((r) => r.value === this._activeRange) || RANGE_OPTIONS[1];
+    const days = def.days || 30;
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const startMs = todayStart.getTime() - (days - 1) * DAY_MS;
+    return { startMs, endMs: now };
+  }
+
+  _computeFilteredData() {
+    const { startMs, endMs } = this._resolveActiveWindow();
+    const storeFilter = this._selectedStoreId || "all";
+    const shopperFilter = this._selectedShopperKey || "all";
+
+    const knownStores = new Map();
+    for (const s of this._stateData.lists || []) {
+      knownStores.set(s.id, s.name);
+    }
+
+    const knownShoppers = new Map();
+    for (const [uid, uname] of this._householdUsersMap.entries()) {
+      knownShoppers.set(`uid:${uid}`, uname);
+    }
+    if (this._hass?.user?.id) {
+      const selfId = String(this._hass.user.id);
+      const selfKey = `uid:${selfId}`;
+      if (!knownShoppers.has(selfKey)) {
+        knownShoppers.set(selfKey, String(this._hass.user.name || selfId));
+      }
+    }
+
+    for (const h of this._stateData.history || []) {
+      for (const p of h.purchases || []) {
+        if (p.store_id && !knownStores.has(p.store_id)) {
+          knownStores.set(p.store_id, p.store_name || p.store_id);
+        }
+        if (p.user_id) {
+          const skey = `uid:${p.user_id}`;
+          const resolvedName =
+            this._householdUsersMap.get(p.user_id) || p.user_name || p.user_id;
+          if (!knownShoppers.has(skey)) {
+            knownShoppers.set(skey, resolvedName);
+          }
+        } else if (p.user_name) {
+          const skey = `name:${p.user_name}`;
+          if (!knownShoppers.has(skey)) {
+            knownShoppers.set(skey, p.user_name);
+          }
+        }
+      }
+    }
+
+    const effectiveStoreFilter =
+      storeFilter !== "all" && !knownStores.has(storeFilter) ? "all" : storeFilter;
+    const effectiveShopperFilter =
+      shopperFilter !== "all" && !knownShoppers.has(shopperFilter)
+        ? "all"
+        : shopperFilter;
+
+    const itemsInRange = [];
+    for (const entry of this._stateData.history || []) {
+      const matchingEvents = (entry.purchases || []).filter((ev) => {
+        if (ev.ts < startMs || ev.ts > endMs) return false;
+        if (effectiveStoreFilter !== "all" && ev.store_id !== effectiveStoreFilter) {
+          return false;
+        }
+        if (
+          effectiveShopperFilter !== "all" &&
+          getEventShopperKey(ev) !== effectiveShopperFilter
+        ) {
+          return false;
+        }
+        return true;
+      });
+      if (matchingEvents.length === 0) continue;
+      const lastEv = matchingEvents[matchingEvents.length - 1];
+      const lastInRange = lastEv.ts;
+      const lastPurchasedTs =
+        effectiveStoreFilter === "all" &&
+        effectiveShopperFilter === "all" &&
+        this._activeRange !== "custom"
+          ? entry.last_purchased || lastInRange
+          : lastInRange;
+      const lastShopperName = lastEv.user_id
+        ? this._householdUsersMap.get(lastEv.user_id) || lastEv.user_name || ""
+        : lastEv.user_name || "";
+      itemsInRange.push({
+        key: entry.key,
+        name: entry.name,
+        aisleId: entry.default_aisle_id || "uncategorized",
+        aisleName:
+          DEFAULT_AISLE_LABELS[entry.default_aisle_id] || "Uncategorized",
+        count: matchingEvents.length,
+        lastPurchasedTs,
+        lastShopperName,
+        events: matchingEvents,
+        included: !this._hiddenItemKeys.has(entry.key),
+      });
+    }
+
+    itemsInRange.sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count;
+      if (b.lastPurchasedTs !== a.lastPurchasedTs) return b.lastPurchasedTs - a.lastPurchasedTs;
+      return a.name.localeCompare(b.name);
+    });
+
+    return {
+      startMs,
+      endMs,
+      knownStores,
+      effectiveStoreFilter,
+      knownShoppers,
+      effectiveShopperFilter,
+      itemsInRange,
+    };
+  }
+
+  _buildTimelineBuckets(startMs, endMs, visibleItems) {
+    const spanDays = Math.max(1, Math.ceil((endMs - startMs) / DAY_MS));
+    const buckets = [];
+
+    if (spanDays <= 14) {
+      const cursor = new Date(startMs);
+      cursor.setHours(0, 0, 0, 0);
+      while (cursor.getTime() <= endMs) {
+        const bStart = cursor.getTime();
+        const nextDay = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1, 0, 0, 0, 0);
+        const bEnd = nextDay.getTime() - 1;
+        buckets.push({
+          label: formatShortBucketDate(bStart, "day", this._hass),
+          fullLabel: formatPurchaseDate(bStart, this._hass) || "",
+          startMs: bStart,
+          endMs: bEnd,
+          count: 0,
+        });
+        cursor.setTime(nextDay.getTime());
+      }
+    } else if (spanDays <= 125) {
+      const cursor = new Date(startMs);
+      cursor.setHours(0, 0, 0, 0);
+      while (cursor.getTime() <= endMs) {
+        const bStart = cursor.getTime();
+        const nextWeek = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 7, 0, 0, 0, 0);
+        const bEnd = Math.min(endMs, nextWeek.getTime() - 1);
+        const sLbl = formatShortBucketDate(bStart, "day", this._hass);
+        const eLbl = formatShortBucketDate(bEnd, "day", this._hass);
+        buckets.push({
+          label: sLbl,
+          fullLabel: `${sLbl} \u2013 ${eLbl}`,
+          startMs: bStart,
+          endMs: bEnd,
+          count: 0,
+        });
+        cursor.setTime(nextWeek.getTime());
+      }
+    } else {
+      const startD = new Date(startMs);
+      const cursor = new Date(startD.getFullYear(), startD.getMonth(), 1, 0, 0, 0, 0);
+      while (cursor.getTime() <= endMs) {
+        const bStart = Math.max(startMs, cursor.getTime());
+        const nextMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1, 0, 0, 0, 0);
+        const bEnd = Math.min(endMs, nextMonth.getTime() - 1);
+        const lbl = formatShortBucketDate(cursor.getTime(), "month", this._hass);
+        buckets.push({
+          label: lbl,
+          fullLabel: lbl,
+          startMs: bStart,
+          endMs: bEnd,
+          count: 0,
+        });
+        cursor.setTime(nextMonth.getTime());
+      }
+    }
+
+    for (const item of visibleItems) {
+      for (const ev of item.events) {
+        const b = buckets.find((bk) => ev.ts >= bk.startMs && ev.ts <= bk.endMs);
+        if (b) {
+          b.count += 1;
+        }
+      }
+    }
+
+    return buckets;
+  }
+
+  _renderSvgBarChart(mountEl, bars, emptyMessage) {
+    mountEl.innerHTML = "";
+    if (!bars || bars.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "chart-empty";
+      empty.dataset.role = "chart-empty";
+      empty.textContent = emptyMessage;
+      mountEl.appendChild(empty);
+      return;
+    }
+
+    const maxCount = Math.max(1, ...bars.map((b) => b.count));
+    let ySteps = 4;
+    let yMax = maxCount;
+    if (maxCount <= 4) {
+      yMax = Math.max(2, maxCount);
+      ySteps = yMax;
+    } else {
+      const stepSize = Math.ceil(maxCount / 4);
+      ySteps = 4;
+      yMax = stepSize * ySteps;
+    }
+
+    const padLeft = 30;
+    const padRight = 12;
+    const padTop = 18;
+    const padBottom = 38;
+    const chartH = 196;
+    const plotH = chartH - padTop - padBottom;
+    const measuredW = Math.round(mountEl.clientWidth || this._lastGraphWidth || 440);
+    if (measuredW > 40) {
+      this._lastGraphWidth = measuredW;
+    }
+    const minSlotW = bars.length > 10 ? 50 : 58;
+    const svgW = Math.max(measuredW, 300, padLeft + padRight + bars.length * minSlotW);
+    const plotW = svgW - padLeft - padRight;
+    const slotW = plotW / bars.length;
+    const barW = Math.min(40, Math.max(14, Math.round(slotW * 0.56)));
+
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "chart-svg");
+    svg.setAttribute("data-role", "history-bar-svg");
+    svg.setAttribute("viewBox", `0 0 ${svgW} ${chartH}`);
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    svg.style.width = `${svgW}px`;
+    svg.style.minWidth = "100%";
+
+    for (let i = 0; i <= ySteps; i += 1) {
+      const val = Math.round((yMax / ySteps) * i);
+      const y = padTop + plotH - (val / yMax) * plotH;
+
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", String(padLeft));
+      line.setAttribute("x2", String(svgW - padRight));
+      line.setAttribute("y1", y.toFixed(1));
+      line.setAttribute("y2", y.toFixed(1));
+      line.setAttribute("stroke", "var(--afh-border)");
+      line.setAttribute("stroke-width", "1");
+      if (i > 0) {
+        line.setAttribute("stroke-dasharray", "3 3");
+      }
+      svg.appendChild(line);
+
+      const tick = document.createElementNS(ns, "text");
+      tick.setAttribute("x", String(padLeft - 6));
+      tick.setAttribute("y", (y + 3.5).toFixed(1));
+      tick.setAttribute("text-anchor", "end");
+      tick.setAttribute("font-size", "10");
+      tick.setAttribute("fill", "var(--afh-muted)");
+      tick.textContent = String(val);
+      svg.appendChild(tick);
+    }
+
+    const detailEl = this.shadowRoot?.querySelector('[data-role="chart-detail"]');
+
+    bars.forEach((bar) => {
+      const idx = bars.indexOf(bar);
+      const centerX = padLeft + idx * slotW + slotW / 2;
+      const barH = bar.count > 0 ? Math.max(4, (bar.count / yMax) * plotH) : 0;
+      const x = centerX - barW / 2;
+      const y = padTop + plotH - barH;
+
+      const group = document.createElementNS(ns, "g");
+      group.setAttribute("class", "bar-group");
+      group.setAttribute("data-role", "chart-bar");
+      group.setAttribute("data-bar-label", bar.label);
+      group.setAttribute("data-bar-count", String(bar.count));
+
+      const titleTag = document.createElementNS(ns, "title");
+      titleTag.textContent = bar.tooltip;
+      group.appendChild(titleTag);
+
+      const hitRect = document.createElementNS(ns, "rect");
+      hitRect.setAttribute("x", (padLeft + idx * slotW).toFixed(1));
+      hitRect.setAttribute("y", String(padTop));
+      hitRect.setAttribute("width", slotW.toFixed(1));
+      hitRect.setAttribute("height", String(plotH + padBottom));
+      hitRect.setAttribute("fill", "transparent");
+      group.appendChild(hitRect);
+
+      if (barH > 0) {
+        const rect = document.createElementNS(ns, "rect");
+        rect.setAttribute("class", "bar-rect");
+        rect.setAttribute("x", x.toFixed(1));
+        rect.setAttribute("y", y.toFixed(1));
+        rect.setAttribute("width", String(barW));
+        rect.setAttribute("height", barH.toFixed(1));
+        rect.setAttribute("rx", "5");
+        group.appendChild(rect);
+
+        const valLabel = document.createElementNS(ns, "text");
+        valLabel.setAttribute("x", centerX.toFixed(1));
+        valLabel.setAttribute("y", Math.max(11, y - 4).toFixed(1));
+        valLabel.setAttribute("text-anchor", "middle");
+        valLabel.setAttribute("font-size", "10.5");
+        valLabel.setAttribute("font-weight", "700");
+        valLabel.setAttribute("fill", "var(--afh-text)");
+        valLabel.textContent = String(bar.count);
+        group.appendChild(valLabel);
+      }
+
+      const xLbl = document.createElementNS(ns, "text");
+      xLbl.setAttribute("x", centerX.toFixed(1));
+      xLbl.setAttribute("y", String(padTop + plotH + 16));
+      xLbl.setAttribute("text-anchor", "middle");
+      xLbl.setAttribute("font-size", "10");
+      xLbl.setAttribute("fill", "var(--afh-muted)");
+      const shortText =
+        bar.shortLabel.length > 9
+          ? `${bar.shortLabel.slice(0, 8)}\u2026`
+          : bar.shortLabel;
+      xLbl.textContent = shortText;
+      group.appendChild(xLbl);
+
+      const showDetail = () => {
+        this._activeBarDetail = bar.tooltip;
+        if (detailEl) {
+          detailEl.textContent = bar.tooltip;
+        }
+      };
+      group.addEventListener("mouseenter", showDetail);
+      group.addEventListener("click", showDetail);
+
+      svg.appendChild(group);
+    });
+
+    mountEl.appendChild(svg);
+  }
+
+  _renderView() {
+    if (!this._domBuilt || this._pickerPreviewMode) return;
+
+    const titleEl = this.shadowRoot.querySelector('[data-role="card-title"]');
+    if (titleEl) {
+      titleEl.textContent = this._config.show_header
+        ? this._config.title || DEFAULT_CONFIG.title
+        : "";
+      titleEl.hidden = !this._config.show_header;
+    }
+
+    for (const pill of this.shadowRoot.querySelectorAll('[data-role="range-pills"] .range-pill')) {
+      pill.dataset.active = String(pill.dataset.range === this._activeRange);
+    }
+    for (const mBtn of this.shadowRoot.querySelectorAll('[data-role="chart-mode-toggle"] .mode-btn')) {
+      mBtn.dataset.active = String(mBtn.dataset.mode === this._activeChartMode);
+    }
+
+    const customRow = this.shadowRoot.querySelector('[data-role="custom-dates-row"]');
+    if (customRow) {
+      customRow.hidden = this._activeRange !== "custom";
+    }
+
+    const {
+      startMs,
+      endMs,
+      knownStores,
+      effectiveStoreFilter,
+      knownShoppers,
+      effectiveShopperFilter,
+      itemsInRange,
+    } = this._computeFilteredData();
+    this._selectedStoreId = effectiveStoreFilter;
+    this._selectedShopperKey = effectiveShopperFilter;
+
+    const storeSelect = this.shadowRoot.querySelector('[data-role="store-filter"]');
+    if (storeSelect) {
+      storeSelect.innerHTML = "";
+      const allOpt = document.createElement("option");
+      allOpt.value = "all";
+      allOpt.textContent = "All Stores";
+      storeSelect.appendChild(allOpt);
+      for (const [sid, sname] of knownStores.entries()) {
+        const opt = document.createElement("option");
+        opt.value = sid;
+        opt.textContent = sname;
+        if (sid === effectiveStoreFilter) opt.selected = true;
+        storeSelect.appendChild(opt);
+      }
+      storeSelect.value = effectiveStoreFilter;
+    }
+
+    const shopperSelect = this.shadowRoot.querySelector('[data-role="shopper-filter"]');
+    if (shopperSelect) {
+      shopperSelect.innerHTML = "";
+      const allShopperOpt = document.createElement("option");
+      allShopperOpt.value = "all";
+      allShopperOpt.textContent = "All Shoppers";
+      shopperSelect.appendChild(allShopperOpt);
+      for (const [skey, sname] of knownShoppers.entries()) {
+        const opt = document.createElement("option");
+        opt.value = skey;
+        opt.textContent = sname;
+        if (skey === effectiveShopperFilter) opt.selected = true;
+        shopperSelect.appendChild(opt);
+      }
+      shopperSelect.value = effectiveShopperFilter;
+    }
+
+    const visibleItems = itemsInRange.filter((it) => it.included);
+    const totalPurchasesVisible = visibleItems.reduce((acc, it) => acc + it.count, 0);
+
+    const kpiStrip = this.shadowRoot.querySelector('[data-role="kpi-strip"]');
+    if (kpiStrip) {
+      kpiStrip.innerHTML = "";
+      const badges = document.createElement("div");
+      badges.className = "kpi-badges";
+
+      const totalBadge = document.createElement("span");
+      totalBadge.className = "kpi-badge accent";
+      totalBadge.dataset.role = "kpi-total-purchases";
+      totalBadge.textContent = `${totalPurchasesVisible} purchase${totalPurchasesVisible === 1 ? "" : "s"}`;
+
+      const itemsBadge = document.createElement("span");
+      itemsBadge.className = "kpi-badge";
+      itemsBadge.dataset.role = "kpi-visible-items";
+      itemsBadge.textContent = `${visibleItems.length} / ${itemsInRange.length} items shown`;
+
+      badges.append(totalBadge, itemsBadge);
+
+      const windowText = document.createElement("span");
+      const sFormatted = formatPurchaseDate(startMs, this._hass) || "";
+      const eFormatted = formatPurchaseDate(endMs, this._hass) || "";
+      windowText.textContent = `${sFormatted} \u2013 ${eFormatted}`;
+
+      kpiStrip.append(badges, windowText);
+    }
+
+    const graphMount = this.shadowRoot.querySelector('[data-role="graph-mount"]');
+    const detailEl = this.shadowRoot.querySelector('[data-role="chart-detail"]');
+    if (graphMount) {
+      if (itemsInRange.length === 0) {
+        this._renderSvgBarChart(
+          graphMount,
+          [],
+          "No purchased items recorded in this date range yet."
+        );
+      } else if (visibleItems.length === 0) {
+        this._renderSvgBarChart(
+          graphMount,
+          [],
+          "All items below are unchecked \u2014 check an item to display it in the graph."
+        );
+      } else if (this._activeChartMode === "over_time") {
+        const buckets = this._buildTimelineBuckets(startMs, endMs, visibleItems);
+        const bars = buckets.map((b) => ({
+          label: b.fullLabel,
+          shortLabel: b.label,
+          count: b.count,
+          tooltip: `${b.fullLabel}: ${b.count} purchase${b.count === 1 ? "" : "s"}`,
+        }));
+        this._renderSvgBarChart(graphMount, bars, "");
+      } else {
+        const limited = visibleItems.slice(0, this._config.max_bars || 15);
+        const bars = limited.map((it) => {
+          const lpStr = formatPurchaseDate(it.lastPurchasedTs, this._hass) || "Never";
+          const bySuffix = it.lastShopperName ? ` (${it.lastShopperName})` : "";
+          return {
+            label: it.name,
+            shortLabel: it.name,
+            count: it.count,
+            tooltip: `${it.name} \u00b7 ${it.count}\u00d7 in range \u00b7 Last: ${lpStr}${bySuffix}`,
+          };
+        });
+        this._renderSvgBarChart(graphMount, bars, "");
+      }
+    }
+
+    if (detailEl) {
+      if (this._activeBarDetail) {
+        detailEl.textContent = this._activeBarDetail;
+      } else if (visibleItems.length > 0) {
+        detailEl.textContent =
+          this._activeChartMode === "over_time"
+            ? "Tap or hover a bar to inspect period totals \u00b7 Uncheck items below to filter"
+            : "Tap or hover a bar for item details \u00b7 Uncheck items below to hide from graph";
+      } else {
+        detailEl.textContent = "";
+      }
+    }
+
+    const headingEl = this.shadowRoot.querySelector('[data-role="items-heading"]');
+    if (headingEl) {
+      headingEl.textContent = `Purchased Items (${itemsInRange.length})`;
+    }
+    const bulkBtns = this.shadowRoot.querySelector('[data-role="bulk-btns"]');
+    if (bulkBtns) {
+      bulkBtns.hidden = itemsInRange.length === 0;
+    }
+
+    const listMount = this.shadowRoot.querySelector('[data-role="history-items-list"]');
+    if (listMount) {
+      listMount.innerHTML = "";
+      if (itemsInRange.length === 0) {
+        const emptyRow = document.createElement("div");
+        emptyRow.className = "items-empty";
+        emptyRow.textContent =
+          "Check off items and press Checkout in Aisle Flow to build your purchase history.";
+        listMount.appendChild(emptyRow);
+      } else {
+        for (const item of itemsInRange) {
+          const row = document.createElement("div");
+          row.className = "history-item-row";
+          row.dataset.role = "history-item-row";
+          row.dataset.itemKey = item.key;
+          row.dataset.included = String(item.included);
+
+          const left = document.createElement("div");
+          left.className = "item-left";
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.className = "item-checkbox";
+          cb.dataset.role = "history-item-checkbox";
+          cb.checked = item.included;
+          cb.setAttribute("aria-label", `Include ${item.name} in graph`);
+
+          const toggleItemInclusion = () => {
+            if (this._hiddenItemKeys.has(item.key)) {
+              this._hiddenItemKeys.delete(item.key);
+            } else {
+              this._hiddenItemKeys.add(item.key);
+            }
+            this._activeBarDetail = "";
+            this._renderView();
+          };
+
+          cb.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+          });
+          cb.addEventListener("change", () => {
+            toggleItemInclusion();
+          });
+
+          const info = document.createElement("div");
+          info.className = "item-info";
+          const nameLine = document.createElement("div");
+          nameLine.className = "item-name-line";
+          const nameSpan = document.createElement("span");
+          nameSpan.className = "item-name-text";
+          nameSpan.textContent = item.name;
+          nameLine.appendChild(nameSpan);
+
+          const aisleSpan = document.createElement("span");
+          aisleSpan.className = "item-aisle-tag";
+          aisleSpan.textContent = item.aisleName;
+
+          info.append(nameLine, aisleSpan);
+          left.append(cb, info);
+
+          const right = document.createElement("div");
+          right.className = "item-right";
+
+          const countPill = document.createElement("span");
+          countPill.className = "count-pill";
+          countPill.dataset.role = "history-item-count";
+          countPill.textContent = `${item.count}\u00d7`;
+
+          const lastDate = document.createElement("span");
+          lastDate.className = "last-date-text";
+          lastDate.dataset.role = "history-item-last-date";
+          const lpFormatted = formatPurchaseDate(item.lastPurchasedTs, this._hass);
+          if (lpFormatted) {
+            lastDate.textContent = item.lastShopperName
+              ? `Last: ${lpFormatted} \u00b7 ${item.lastShopperName}`
+              : `Last: ${lpFormatted}`;
+          } else {
+            lastDate.textContent = "";
+          }
+
+          right.append(countPill, lastDate);
+          row.append(left, right);
+
+          row.addEventListener("click", (ev) => {
+            if (ev.target === cb) return;
+            toggleItemInclusion();
+          });
+
+          listMount.appendChild(row);
+        }
+      }
+    }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Custom Element & Home Assistant Card Picker Registration                   */
+/* -------------------------------------------------------------------------- */
+
+if (!customElements.get(EDITOR_TAG)) {
+  customElements.define(EDITOR_TAG, AisleFlowHistoryEditor);
+}
+
+if (!customElements.get(CARD_TAG)) {
+  customElements.define(CARD_TAG, AisleFlowHistoryCard);
+}
+
+window.customCards = window.customCards || [];
+if (!window.customCards.some((card) => card.type === CARD_TAG)) {
+  window.customCards.push({
+    type: CARD_TAG,
+    name: CARD_TITLE,
+    description: CARD_DESCRIPTION,
+    preview: true,
+  });
+}
+
+if (typeof window !== "undefined") {
+  window.__forgeHaLoggedCards = window.__forgeHaLoggedCards || new Set();
+  if (!window.__forgeHaLoggedCards.has(CARD_TAG)) {
+    window.__forgeHaLoggedCards.add(CARD_TAG);
+    console.info(
+      `%c ${CARD_TITLE} %c v${CARD_VERSION} `,
+      "background:#03a9f4;color:#ffffff;font-weight:700;padding:2px 6px;border-radius:4px 0 0 4px;",
+      "background:#212121;color:#ffffff;font-weight:600;padding:2px 6px;border-radius:0 4px 4px 0;"
+    );
+  }
+}

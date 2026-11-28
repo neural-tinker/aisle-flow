@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Aisle Flow",
+        "description": "Enable shared multi-store grocery lists, real-time sync for normal (non-admin) household accounts, and automatic registration of the Aisle Flow Lovelace card."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Aisle Flow is already configured."
+    }
+  }
+}
