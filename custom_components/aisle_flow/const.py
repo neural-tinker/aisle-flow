@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "aisle_flow"
-VERSION: Final = "2.0.4"
+VERSION: Final = "2.0.5"
 
 STORAGE_VERSION: Final = 1
 STORAGE_KEY: Final = "aisle_flow"
@@ -21,9 +21,11 @@ FRONTEND_SCRIPT_URLS: Final[tuple[str, ...]] = (
 
 PURCHASE_RETENTION_MIN_DAYS: Final = 400
 MAX_PURCHASE_EVENTS_PER_ITEM: Final = 250
+MAX_CARD_SETTINGS_ENTRIES: Final = 128
 
 IMAGE_API_UPLOAD_URL: Final = "/api/aisle_flow/image"
 IMAGE_API_SERVE_URL: Final = "/api/aisle_flow/image/{filename}"
+IMAGE_URL_SIGN_EXPIRATION_SECONDS: Final = 300
 MAX_IMAGE_UPLOAD_BYTES: Final = 5 * 1024 * 1024
 ORPHAN_SWEEP_GRACE_SECONDS: Final = 3600
 

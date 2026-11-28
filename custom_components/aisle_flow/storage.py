@@ -24,6 +24,8 @@ from .const import (
     DEFAULT_AISLE_MAP,
     DEFAULT_AISLES,
     DEFAULT_GLOBAL_SETTINGS,
+    IMAGE_API_UPLOAD_URL,
+    MAX_CARD_SETTINGS_ENTRIES,
     MAX_PURCHASE_EVENTS_PER_ITEM,
     ORPHAN_SWEEP_GRACE_SECONDS,
     PURCHASE_RETENTION_MIN_DAYS,
@@ -33,6 +35,10 @@ from .const import (
 from .http_views import VALID_MEDIA_FILENAME_RE, get_media_storage_dir
 
 DAY_MS = 86_400_000
+VALID_CARD_TYPES = {"aisle-flow", "aisle-flow-history"}
+VALID_HEIGHT_MODES = {"auto", "fullscreen", "fixed"}
+VALID_HISTORY_RANGES = {"week", "month", "quarter", "year", "custom"}
+VALID_HISTORY_CHART_MODES = {"by_item", "over_time"}
 
 
 def _now_ms() -> int:
@@ -84,19 +90,145 @@ def normalize_aisle_entry(raw_aisle: Any) -> dict[str, Any]:
 
 
 def _normalize_image_obj(raw_img: Any) -> dict[str, Any] | None:
-    if isinstance(raw_img, dict) and raw_img.get("url"):
-        url_str = str(raw_img["url"])
-        image_id = raw_img.get("image_id")
-        resolved_id = str(image_id) if image_id else None
+    """Normalize persisted image metadata, stripping ephemeral `?authSig=...` query strings."""
+    if isinstance(raw_img, dict) and (raw_img.get("url") or raw_img.get("image_id")):
+        url_str = str(raw_img.get("url") or "").strip()
+        raw_id = str(raw_img.get("image_id") or "").strip()
+        resolved_id: str | None = (
+            raw_id if VALID_MEDIA_FILENAME_RE.fullmatch(raw_id) else None
+        )
         if not resolved_id and "/api/aisle_flow/image/" in url_str:
             tail = url_str.rsplit("/", 1)[-1].split("?", 1)[0]
             if VALID_MEDIA_FILENAME_RE.fullmatch(tail):
                 resolved_id = tail
-        return {
-            "url": url_str,
-            "image_id": resolved_id,
-        }
+        if resolved_id:
+            return {
+                "url": f"{IMAGE_API_UPLOAD_URL}/{resolved_id}",
+                "image_id": resolved_id,
+            }
+        if url_str:
+            return {
+                "url": url_str,
+                "image_id": None,
+            }
     return None
+
+
+def _sanitize_card_id(raw_card_id: Any) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(raw_card_id or "").strip())[:96]
+    return cleaned if cleaned else "default"
+
+
+def _sanitize_card_framing_dict(
+    card_type: str,
+    raw_cfg: Any,
+    *,
+    apply_defaults: bool = True,
+) -> dict[str, Any]:
+    """Sanitize per-card framing settings owned by `.storage/aisle_flow`."""
+    src = raw_cfg if isinstance(raw_cfg, dict) else {}
+    out: dict[str, Any] = {}
+    is_history = card_type == "aisle-flow-history"
+    default_title = "Purchase History" if is_history else "Aisle Flow"
+    min_h, max_h, def_h = (320, 900, 540) if is_history else (300, 800, 520)
+
+    if apply_defaults or "title" in src:
+        raw_title = src.get("title", default_title)
+        out["title"] = str(raw_title if raw_title is not None else default_title)[:120]
+
+    if apply_defaults or "show_header" in src:
+        out["show_header"] = bool(src.get("show_header", True))
+
+    if apply_defaults or "height_mode" in src:
+        hm = str(src.get("height_mode") or "auto").strip()
+        out["height_mode"] = hm if hm in VALID_HEIGHT_MODES else "auto"
+
+    if apply_defaults or "card_height" in src:
+        try:
+            ch = int(round(float(src.get("card_height", def_h))))
+        except (TypeError, ValueError):
+            ch = def_h
+        out["card_height"] = min(max_h, max(min_h, ch))
+
+    if apply_defaults or "compact_density" in src:
+        out["compact_density"] = bool(src.get("compact_density", False))
+
+    if is_history:
+        if apply_defaults or "default_range" in src:
+            dr = str(src.get("default_range") or "month").strip()
+            out["default_range"] = dr if dr in VALID_HISTORY_RANGES else "month"
+
+        if apply_defaults or "default_chart_mode" in src:
+            cm = str(src.get("default_chart_mode") or "by_item").strip()
+            out["default_chart_mode"] = (
+                cm if cm in VALID_HISTORY_CHART_MODES else "by_item"
+            )
+
+        if apply_defaults or "max_bars" in src:
+            try:
+                mb = int(round(float(src.get("max_bars", 15))))
+            except (TypeError, ValueError):
+                mb = 15
+            out["max_bars"] = min(50, max(5, mb))
+
+    if not apply_defaults and "config_rev" in src:
+        try:
+            crev = int(src.get("config_rev") or 0)
+            if crev > 0:
+                out["config_rev"] = crev
+        except (TypeError, ValueError):
+            pass
+
+    return out
+
+
+def _normalize_card_settings_map(raw_map: Any) -> dict[str, dict[str, Any]]:
+    """Normalize bounded `card_settings` entries keyed by `<card_type>:<card_id>`."""
+    if not isinstance(raw_map, dict):
+        return {}
+    normalized: dict[str, dict[str, Any]] = {}
+    for raw_key, raw_entry in raw_map.items():
+        if not isinstance(raw_entry, dict):
+            continue
+        raw_type = str(raw_entry.get("card_type") or "").strip()
+        if raw_type not in VALID_CARD_TYPES and ":" in str(raw_key):
+            prefix = str(raw_key).split(":", 1)[0].strip()
+            if prefix in VALID_CARD_TYPES:
+                raw_type = prefix
+        if raw_type not in VALID_CARD_TYPES:
+            continue
+        card_id = _sanitize_card_id(
+            raw_entry.get("card_id")
+            or (str(raw_key).split(":", 1)[1] if ":" in str(raw_key) else raw_key)
+        )
+        slot_key = f"{raw_type}:{card_id}"
+        try:
+            updated_at = max(1, int(raw_entry.get("updated_at") or _now_ms()))
+        except (TypeError, ValueError):
+            updated_at = _now_ms()
+        normalized[slot_key] = {
+            "card_type": raw_type,
+            "card_id": card_id,
+            "updated_at": updated_at,
+            "settings": _sanitize_card_framing_dict(
+                raw_type, raw_entry.get("settings"), apply_defaults=True
+            ),
+            "base_config": _sanitize_card_framing_dict(
+                raw_type, raw_entry.get("base_config"), apply_defaults=False
+            ),
+        }
+
+    if len(normalized) > MAX_CARD_SETTINGS_ENTRIES:
+        keep_keys = set(
+            sorted(
+                normalized.keys(),
+                key=lambda k: int(normalized[k].get("updated_at") or 0),
+                reverse=True,
+            )[:MAX_CARD_SETTINGS_ENTRIES]
+        )
+        normalized = {k: v for k, v in normalized.items() if k in keep_keys}
+
+    return normalized
 
 
 def _normalize_purchase_events(
@@ -308,10 +440,11 @@ def create_default_store_data(
         else "Household"
     )
     return {
-        "schema_version": 4,
+        "schema_version": 5,
         "revision": 1,
         "updated_at": now,
         "global_settings": copy.deepcopy(DEFAULT_GLOBAL_SETTINGS),
+        "card_settings": {},
         "lists": [
             normalize_store_list(
                 {
@@ -809,11 +942,14 @@ def normalize_persisted_root(raw: Any) -> dict[str, Any]:
     except (TypeError, ValueError):
         updated_at = _now_ms()
 
+    card_settings = _normalize_card_settings_map(raw.get("card_settings"))
+
     return {
-        "schema_version": 4,
+        "schema_version": 5,
         "revision": revision,
         "updated_at": updated_at,
         "global_settings": global_settings,
+        "card_settings": card_settings,
         "lists": lists,
         "history": history,
     }
@@ -942,7 +1078,7 @@ class AisleFlowStoreManager:
                     raw_schema = 1
 
                 self._data = normalize_persisted_root(stored)
-                dirty = raw_schema < 4
+                dirty = raw_schema < 5
 
                 if admin_id:
                     for store in self._data["lists"]:
@@ -1027,6 +1163,7 @@ class AisleFlowStoreManager:
             "revision": self._data["revision"],
             "updated_at": self._data["updated_at"],
             "global_settings": copy.deepcopy(self._data["global_settings"]),
+            "card_settings": copy.deepcopy(self._data.get("card_settings", {})),
             "lists": accessible_lists,
             "history": copy.deepcopy(self._data["history"]),
         }
@@ -1994,6 +2131,35 @@ class AisleFlowStoreManager:
                     settings["undo_timeout_sec"] = min(
                         30, max(5, int(payload["undo_timeout_sec"] or 10))
                     )
+
+            elif action == "update_card_settings":
+                if self._is_sublock_active_for_user(user, "admin_lock_card_settings"):
+                    raise Unauthorized
+                card_type = str(payload.get("card_type") or "").strip()
+                if card_type not in VALID_CARD_TYPES:
+                    raise ValueError(f"Unsupported card_type: {card_type!r}")
+                card_id = _sanitize_card_id(payload.get("card_id"))
+                slot_key = f"{card_type}:{card_id}"
+                card_map = self._data.setdefault("card_settings", {})
+                card_map[slot_key] = {
+                    "card_type": card_type,
+                    "card_id": card_id,
+                    "updated_at": _now_ms(),
+                    "settings": _sanitize_card_framing_dict(
+                        card_type, payload.get("settings"), apply_defaults=True
+                    ),
+                    "base_config": _sanitize_card_framing_dict(
+                        card_type, payload.get("base_config"), apply_defaults=False
+                    ),
+                }
+                if len(card_map) > MAX_CARD_SETTINGS_ENTRIES:
+                    oldest_keys = sorted(
+                        card_map.keys(),
+                        key=lambda k: int(card_map[k].get("updated_at") or 0),
+                    )[: len(card_map) - MAX_CARD_SETTINGS_ENTRIES]
+                    for old_k in oldest_keys:
+                        card_map.pop(old_k, None)
+                meta["slot_key"] = slot_key
 
             else:
                 raise ValueError(f"Unsupported mutation action: {action}")

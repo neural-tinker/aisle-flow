@@ -1,21 +1,25 @@
-"""HTTP upload and capability serve views for Aisle Flow item photos."""
+"""Authenticated HTTP upload and signed-URL serve views for Aisle Flow item photos."""
 
 from __future__ import annotations
 
+from datetime import timedelta
 import os
 from pathlib import Path
 import re
 import secrets
+from typing import Any
 
 from aiohttp import hdrs, web
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
-from homeassistant.core import HomeAssistant
+from homeassistant.components.http.auth import async_sign_path
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import STORAGE_DIR
 
 from .const import (
     DOMAIN,
     IMAGE_API_SERVE_URL,
     IMAGE_API_UPLOAD_URL,
+    IMAGE_URL_SIGN_EXPIRATION_SECONDS,
     MAX_IMAGE_UPLOAD_BYTES,
     MEDIA_STORAGE_SUBDIR,
 )
@@ -33,6 +37,69 @@ MIME_BY_EXT: dict[str, str] = {
 def get_media_storage_dir(hass: HomeAssistant) -> Path:
     """Return `<config>/.storage/aisle_flow_media`."""
     return Path(hass.config.path(STORAGE_DIR, MEDIA_STORAGE_SUBDIR))
+
+
+@callback
+def async_sign_image_url(
+    hass: HomeAssistant,
+    filename: str,
+    *,
+    refresh_token_id: str | None = None,
+) -> str:
+    """Return a short-lived signed path for `<filename>` suitable for `<img>` tags."""
+    canonical_path = f"{IMAGE_API_UPLOAD_URL}/{filename}"
+    return async_sign_path(
+        hass,
+        canonical_path,
+        timedelta(seconds=IMAGE_URL_SIGN_EXPIRATION_SECONDS),
+        refresh_token_id=refresh_token_id,
+    )
+
+
+@callback
+def async_sign_state_images(
+    hass: HomeAssistant,
+    state: dict[str, Any],
+    *,
+    refresh_token_id: str | None = None,
+) -> dict[str, Any]:
+    """Sign all integration-hosted item and history photo URLs for a specific WS caller."""
+
+    def _sign_image_dict(raw_img: Any) -> dict[str, Any] | None:
+        if not isinstance(raw_img, dict) or not (raw_img.get("url") or raw_img.get("image_id")):
+            return raw_img if isinstance(raw_img, dict) else None
+        img_id = str(raw_img.get("image_id") or "").strip()
+        url_str = str(raw_img.get("url") or "").strip()
+        resolved_id: str | None = (
+            img_id if VALID_MEDIA_FILENAME_RE.fullmatch(img_id) else None
+        )
+        if not resolved_id and "/api/aisle_flow/image/" in url_str:
+            tail = url_str.rsplit("/", 1)[-1].split("?", 1)[0]
+            if VALID_MEDIA_FILENAME_RE.fullmatch(tail):
+                resolved_id = tail
+        if not resolved_id:
+            return raw_img
+        return {
+            "image_id": resolved_id,
+            "url": async_sign_image_url(
+                hass,
+                resolved_id,
+                refresh_token_id=refresh_token_id,
+            ),
+        }
+
+    for store in state.get("lists") or []:
+        if not isinstance(store, dict):
+            continue
+        for item in store.get("items") or []:
+            if isinstance(item, dict) and item.get("image"):
+                item["image"] = _sign_image_dict(item["image"])
+
+    for hist in state.get("history") or []:
+        if isinstance(hist, dict) and hist.get("image"):
+            hist["image"] = _sign_image_dict(hist["image"])
+
+    return state
 
 
 def _detect_image_format(data: bytes) -> tuple[str, str] | None:
@@ -111,20 +178,20 @@ class AisleFlowImageUploadView(HomeAssistantView):
         return self.json(
             {
                 "image_id": filename,
-                "url": f"{IMAGE_API_UPLOAD_URL}/{filename}",
+                "url": async_sign_image_url(hass, filename),
             }
         )
 
 
 class AisleFlowImageServeView(HomeAssistantView):
-    """Capability-URL view serving item photos to `<img>` tags in browsers & Companion Apps."""
+    """Authenticated view serving item photos via short-lived signed URLs (`async_sign_path`)."""
 
     url = IMAGE_API_SERVE_URL
     name = "api:aisle_flow:image:serve"
-    requires_auth = False
+    requires_auth = True
 
     async def get(self, request: web.Request, filename: str) -> web.StreamResponse:
-        """Serve `<config>/.storage/aisle_flow_media/<filename>` with strict filename validation."""
+        """Serve `<config>/.storage/aisle_flow_media/<filename>` to authenticated/signed requests."""
         if not VALID_MEDIA_FILENAME_RE.fullmatch(filename):
             raise web.HTTPBadRequest
 
@@ -143,7 +210,7 @@ class AisleFlowImageServeView(HomeAssistantView):
         return web.FileResponse(
             target_file,
             headers={
-                hdrs.CACHE_CONTROL: "public, max-age=31536000, immutable",
+                hdrs.CACHE_CONTROL: f"private, max-age={IMAGE_URL_SIGN_EXPIRATION_SECONDS}",
                 hdrs.CONTENT_TYPE: content_type,
             },
         )

@@ -1,6 +1,6 @@
 /*!
  * Aisle Flow History (aisle-flow-history)
- * @version 2.0.4
+ * @version 2.0.5
  * @author neural-tinker
  * @license MIT
  * Copyright (c) 2026 neural-tinker
@@ -10,7 +10,7 @@
 const CARD_TAG = "aisle-flow-history";
 const EDITOR_TAG = `${CARD_TAG}-editor`;
 const CARD_TITLE = "Aisle Flow History";
-const CARD_VERSION = "2.0.4";
+const CARD_VERSION = "2.0.5";
 const CARD_DESCRIPTION =
   "Interactive household grocery purchase history bar graph with date range, store & shopper filters, and toggleable item rows.";
 const CARD_PREFIX = "aisle_flow_history";
@@ -24,6 +24,16 @@ const ASSET_BASE_URL = "/aisle_flow_static/assets";
 const SAVE_DEBOUNCE_MS = 500;
 const DAY_MS = 86400000;
 const MAX_PURCHASE_EVENTS_PER_ITEM = 250;
+const HISTORY_FRAMING_KEYS = Object.freeze([
+  "title",
+  "show_header",
+  "height_mode",
+  "card_height",
+  "compact_density",
+  "default_range",
+  "default_chart_mode",
+  "max_bars",
+]);
 
 const INLINE_ASSETS = Object.freeze({});
 
@@ -510,7 +520,19 @@ function readCachedUserState(userId) {
     const raw = window.localStorage.getItem(`${USER_STATE_CACHE_PREFIX}_${userId}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return parsed?.store_data ? parsed.store_data : null;
+    const storeData = parsed?.storeData || parsed?.store_data || null;
+    if (!storeData) return null;
+    return {
+      storeData,
+      globalSettings:
+        parsed?.globalSettings && typeof parsed.globalSettings === "object"
+          ? parsed.globalSettings
+          : null,
+      cardSettings:
+        parsed?.cardSettings && typeof parsed.cardSettings === "object"
+          ? parsed.cardSettings
+          : null,
+    };
   } catch (_) {
     return null;
   }
@@ -554,8 +576,7 @@ function sanitizeCardConfig(raw) {
   const maxBars = Number.isFinite(rawMaxBars)
     ? Math.min(50, Math.max(5, Math.round(rawMaxBars)))
     : DEFAULT_CONFIG.max_bars;
-
-  return {
+  const out = {
     type: `custom:${CARD_TAG}`,
     card_id: src.card_id || null,
     title:
@@ -571,74 +592,65 @@ function sanitizeCardConfig(raw) {
     default_chart_mode: defaultChartMode,
     max_bars: maxBars,
   };
+  const crev = Number(src.config_rev || 0);
+  if (crev > 0) {
+    out.config_rev = Math.trunc(crev);
+  }
+  return out;
 }
 
-function findCardInLovelaceNode(node, matcher) {
-  if (!node || typeof node !== "object") return null;
-  if (Array.isArray(node.views)) {
-    for (const view of node.views) {
-      const found = findCardInLovelaceNode(view, matcher);
-      if (found) return found;
-    }
+function extractHistoryFramingSettings(cfg) {
+  const clean = sanitizeCardConfig(cfg);
+  const out = {};
+  for (const k of HISTORY_FRAMING_KEYS) {
+    out[k] = clean[k];
   }
-  if (Array.isArray(node.sections)) {
-    for (const section of node.sections) {
-      const found = findCardInLovelaceNode(section, matcher);
-      if (found) return found;
-    }
-  }
-  for (const arrayKey of ["cards", "elements", "badges"]) {
-    if (Array.isArray(node[arrayKey])) {
-      for (let i = 0; i < node[arrayKey].length; i += 1) {
-        const child = node[arrayKey][i];
-        if (child && typeof child === "object" && matcher(child)) {
-          return child;
-        }
-        const nested = findCardInLovelaceNode(child, matcher);
-        if (nested) return nested;
-      }
-    }
-  }
-  if (node.card && typeof node.card === "object") {
-    if (matcher(node.card)) return node.card;
-    const nested = findCardInLovelaceNode(node.card, matcher);
-    if (nested) return nested;
-  }
-  return null;
+  return out;
 }
 
-function replaceCardInLovelaceNode(node, matcher, replacement) {
-  if (!node || typeof node !== "object") return false;
-  if (Array.isArray(node.views)) {
-    for (const view of node.views) {
-      if (replaceCardInLovelaceNode(view, matcher, replacement)) return true;
+function extractHistoryBaseConfig(rawCfg) {
+  const src = rawCfg && typeof rawCfg === "object" ? rawCfg : {};
+  const out = {};
+  for (const k of HISTORY_FRAMING_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(src, k)) {
+      out[k] = src[k];
     }
   }
-  if (Array.isArray(node.sections)) {
-    for (const section of node.sections) {
-      if (replaceCardInLovelaceNode(section, matcher, replacement)) return true;
+  const crev = Number(src.config_rev || 0);
+  if (crev > 0) {
+    out.config_rev = Math.trunc(crev);
+  }
+  return out;
+}
+
+function mergeHistoryCardSettings(rawLovelaceCfg, serverEntry) {
+  const base = rawLovelaceCfg && typeof rawLovelaceCfg === "object" ? rawLovelaceCfg : {};
+  const out = {};
+  if (!serverEntry || typeof serverEntry !== "object" || !serverEntry.settings) {
+    return out;
+  }
+  const lovelaceRev = Number(base.config_rev || 0);
+  const entryRev = Number(serverEntry.updated_at || 0);
+  if (lovelaceRev > 0 && lovelaceRev >= entryRev) {
+    return out;
+  }
+  const snap =
+    serverEntry.base_config && typeof serverEntry.base_config === "object"
+      ? serverEntry.base_config
+      : {};
+  for (const k of HISTORY_FRAMING_KEYS) {
+    const rawHas = Object.prototype.hasOwnProperty.call(base, k);
+    const snapHas = Object.prototype.hasOwnProperty.call(snap, k);
+    const editedInLovelace =
+      rawHas !== snapHas || (rawHas && String(base[k]) !== String(snap[k]));
+    if (
+      !editedInLovelace &&
+      Object.prototype.hasOwnProperty.call(serverEntry.settings, k)
+    ) {
+      out[k] = serverEntry.settings[k];
     }
   }
-  for (const arrayKey of ["cards", "elements", "badges"]) {
-    if (Array.isArray(node[arrayKey])) {
-      for (let i = 0; i < node[arrayKey].length; i += 1) {
-        const child = node[arrayKey][i];
-        if (child && typeof child === "object" && matcher(child)) {
-          node[arrayKey][i] = deepClone(replacement);
-          return true;
-        }
-        if (replaceCardInLovelaceNode(child, matcher, replacement)) return true;
-      }
-    }
-  }
-  if (node.card && typeof node.card === "object") {
-    if (matcher(node.card)) {
-      node.card = deepClone(replacement);
-      return true;
-    }
-    if (replaceCardInLovelaceNode(node.card, matcher, replacement)) return true;
-  }
-  return false;
+  return out;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -746,12 +758,15 @@ class AisleFlowHistoryEditor extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._config = deepClone(DEFAULT_CONFIG);
+    this._rawIncomingConfig = {};
     this._hass = null;
     this._domBuilt = false;
+    this._hydratedBackendCardId = null;
   }
 
   set hass(hass) {
     this._hass = hass;
+    this._hydrateFromBackendIfNeeded();
   }
 
   get hass() {
@@ -763,10 +778,12 @@ class AisleFlowHistoryEditor extends HTMLElement {
       this._buildDom();
     }
     this._syncControlValues();
+    this._hydrateFromBackendIfNeeded();
   }
 
   setConfig(config) {
     const cloned = deepClone(config || {});
+    this._rawIncomingConfig = deepClone(cloned);
     const cardId = cloned.card_id || this._config?.card_id || null;
     this._config = {
       ...sanitizeCardConfig({
@@ -779,6 +796,40 @@ class AisleFlowHistoryEditor extends HTMLElement {
       this._buildDom();
     }
     this._syncControlValues();
+    this._hydrateFromBackendIfNeeded();
+  }
+
+  async _hydrateFromBackendIfNeeded() {
+    if (
+      this.dataset?.liveDrawer === "true" ||
+      typeof this._hass?.callWS !== "function"
+    ) {
+      return;
+    }
+    const cardId = this._config?.card_id || "default";
+    if (this._hydratedBackendCardId === cardId) {
+      return;
+    }
+    this._hydratedBackendCardId = cardId;
+    try {
+      const state = await this._hass.callWS({ type: "aisle_flow/get_state" });
+      if (!state || typeof state !== "object") return;
+      const slotKey = `${CARD_TAG}:${cardId}`;
+      const framingOverlay = mergeHistoryCardSettings(
+        this._rawIncomingConfig,
+        state.card_settings?.[slotKey]
+      );
+      if (Object.keys(framingOverlay).length > 0) {
+        this._config = sanitizeCardConfig({
+          ...this._config,
+          ...framingOverlay,
+          card_id: this._config.card_id,
+        });
+        this._syncControlValues();
+      }
+    } catch (_) {
+      // Standalone mode or integration not yet loaded
+    }
   }
 
   _buildDom() {
@@ -881,6 +932,7 @@ class AisleFlowHistoryEditor extends HTMLElement {
       const resetCfg = {
         ...deepClone(DEFAULT_CONFIG),
         card_id: preservedId,
+        ...(this.dataset?.liveDrawer !== "true" ? { config_rev: Date.now() } : {}),
       };
       if (preservedId) {
         clearLocalConfigOverride(preservedId);
@@ -928,6 +980,7 @@ class AisleFlowHistoryEditor extends HTMLElement {
       ...this._config,
       ...patch,
       card_id: this._config?.card_id || null,
+      ...(this.dataset?.liveDrawer !== "true" ? { config_rev: Date.now() } : {}),
     });
     this._config = updatedConfig;
     if (updatedConfig.card_id) {
@@ -1623,6 +1676,9 @@ class AisleFlowHistoryCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._config = deepClone(DEFAULT_CONFIG);
+    this._rawLovelaceConfig = {};
+    this._cardSettingsMap = {};
+    this._globalSettings = null;
     this._hass = null;
     this._isPanel = false;
     this._pickerPreviewMode = false;
@@ -1653,6 +1709,8 @@ class AisleFlowHistoryCard extends HTMLElement {
     this._resizeObserver = null;
     this._lastGraphWidth = 0;
     this._saveDebounceTimer = null;
+    this._pendingCardSettingsSeq = 0;
+    this._ackedCardSettingsSeq = 0;
     this._postLayoutTimer = null;
     this._boundResize = () => this._syncViewportSizing();
     this._boundKeyDown = (ev) => {
@@ -1661,6 +1719,51 @@ class AisleFlowHistoryCard extends HTMLElement {
       }
     };
     this._resolveAssetUrl = (rel) => resolveAssetUrl(rel, this._hass);
+  }
+
+  _hasPendingCardSettingsSave() {
+    return (
+      Boolean(this._saveDebounceTimer) ||
+      this._ackedCardSettingsSeq < this._pendingCardSettingsSeq
+    );
+  }
+
+  _isCardSettingsLocked() {
+    if (!this._hass || this._hass.user?.is_admin) return false;
+    if (!this._globalSettings || typeof this._globalSettings !== "object") {
+      return false;
+    }
+    return Boolean(
+      this._globalSettings.admin_control_only &&
+        this._globalSettings.admin_lock_card_settings !== false
+    );
+  }
+
+  _applyServerCardSettingsOverlay() {
+    const cardId = this._config?.card_id || "default";
+    const slotKey = `${CARD_TAG}:${cardId}`;
+    const framingOverlay = mergeHistoryCardSettings(
+      this._rawLovelaceConfig,
+      this._cardSettingsMap?.[slotKey]
+    );
+    const prevDefaultRange = this._config.default_range;
+    const prevDefaultMode = this._config.default_chart_mode;
+    this._config = sanitizeCardConfig({
+      ...deepClone(DEFAULT_CONFIG),
+      ...deepClone(this._rawLovelaceConfig),
+      ...framingOverlay,
+      card_id: cardId,
+    });
+    if (!this._rangeUserTouched && this._config.default_range !== prevDefaultRange) {
+      this._activeRange = this._config.default_range;
+    } else if (!this._rangeUserTouched) {
+      this._activeRange = this._config.default_range;
+    }
+    if (!this._chartModeUserTouched && this._config.default_chart_mode !== prevDefaultMode) {
+      this._activeChartMode = this._config.default_chart_mode;
+    } else if (!this._chartModeUserTouched) {
+      this._activeChartMode = this._config.default_chart_mode;
+    }
   }
 
   set isPanel(val) {
@@ -1689,11 +1792,19 @@ class AisleFlowHistoryCard extends HTMLElement {
 
   setConfig(config) {
     const cloned = deepClone(config || {});
+    this._rawLovelaceConfig = deepClone(cloned);
     const cardId = cloned.card_id || this._config?.card_id || "default";
-    const localOverrides = readLocalConfigOverride(cardId) || {};
+    const slotKey = `${CARD_TAG}:${cardId}`;
+    const serverOverlay = mergeHistoryCardSettings(
+      this._rawLovelaceConfig,
+      this._cardSettingsMap?.[slotKey]
+    );
+    const useLocal = !this._backendHydrated || this._backendStatus !== "connected";
+    const localOverrides = useLocal ? readLocalConfigOverride(cardId) || {} : {};
     const merged = sanitizeCardConfig({
       ...deepClone(DEFAULT_CONFIG),
       ...cloned,
+      ...serverOverlay,
       ...localOverrides,
       card_id: cardId,
     });
@@ -1711,6 +1822,7 @@ class AisleFlowHistoryCard extends HTMLElement {
   }
 
   set hass(hass) {
+    const prevIsAdmin = Boolean(this._hass?.user?.is_admin);
     this._hass = hass;
     if (!this.isConnected || this._pickerPreviewMode) {
       return;
@@ -1721,10 +1833,19 @@ class AisleFlowHistoryCard extends HTMLElement {
     }
     if (!this._backendHydrated) {
       const cached = readCachedUserState(uid || readSessionLastUserId());
-      if (cached) {
-        this._stateData = normalizeHistoryState(cached);
-        this._renderView();
+      if (cached?.storeData) {
+        if (cached.globalSettings) {
+          this._globalSettings = deepClone(cached.globalSettings);
+        }
+        if (cached.cardSettings) {
+          this._cardSettingsMap = deepClone(cached.cardSettings);
+          this._applyServerCardSettingsOverlay();
+        }
+        this._stateData = normalizeHistoryState(cached.storeData);
+        this._applyConfigToView();
       }
+    } else if (this._drawerOpen && Boolean(hass?.user?.is_admin) !== prevIsAdmin) {
+      this._mountDrawerContents();
     }
     this._ensureBackendSubscription();
     this._fetchHouseholdUsers();
@@ -1774,8 +1895,15 @@ class AisleFlowHistoryCard extends HTMLElement {
     }
     if (!this._backendHydrated) {
       const cached = readCachedUserState(uid || readSessionLastUserId());
-      if (cached) {
-        this._stateData = normalizeHistoryState(cached);
+      if (cached?.storeData) {
+        if (cached.globalSettings) {
+          this._globalSettings = deepClone(cached.globalSettings);
+        }
+        if (cached.cardSettings) {
+          this._cardSettingsMap = deepClone(cached.cardSettings);
+          this._applyServerCardSettingsOverlay();
+        }
+        this._stateData = normalizeHistoryState(cached.storeData);
       }
     }
     this._applyConfigToView();
@@ -1797,6 +1925,11 @@ class AisleFlowHistoryCard extends HTMLElement {
 
   disconnectedCallback() {
     clearTimeout(this._postLayoutTimer);
+    if (this._saveDebounceTimer) {
+      clearTimeout(this._saveDebounceTimer);
+      this._saveDebounceTimer = null;
+      this._persistCardSettingsToBackend();
+    }
     if (this._resizeObserver) {
       this._resizeObserver.disconnect();
       this._resizeObserver = null;
@@ -2024,8 +2157,24 @@ class AisleFlowHistoryCard extends HTMLElement {
           if (msg.type === "sandbox_store" && this._backendStatus === "connected") {
             return;
           }
+          if (msg.global_settings && typeof msg.global_settings === "object") {
+            this._globalSettings = deepClone(msg.global_settings);
+          }
+          if (msg.card_settings && typeof msg.card_settings === "object") {
+            const cardId = this._config?.card_id || "default";
+            const slotKey = `${CARD_TAG}:${cardId}`;
+            const nextCardSettings = deepClone(msg.card_settings);
+            if (this._hasPendingCardSettingsSave() && this._cardSettingsMap?.[slotKey]) {
+              nextCardSettings[slotKey] = deepClone(this._cardSettingsMap[slotKey]);
+            }
+            this._cardSettingsMap = nextCardSettings;
+            this._applyServerCardSettingsOverlay();
+          }
           this._stateData = normalizeHistoryState(msg.store_data);
-          this._renderView();
+          this._applyConfigToView();
+          if (this._drawerOpen) {
+            this._mountDrawerContents();
+          }
         }
       };
     } catch (_) {
@@ -2125,8 +2274,27 @@ class AisleFlowHistoryCard extends HTMLElement {
             if (this._subscribedConnection !== activeConn) return;
             this._backendHydrated = true;
             this._backendStatus = "connected";
+            if (payload?.global_settings && typeof payload.global_settings === "object") {
+              this._globalSettings = deepClone(payload.global_settings);
+            }
+            const cardId = this._config?.card_id || "default";
+            const slotKey = `${CARD_TAG}:${cardId}`;
+            if (payload?.card_settings && typeof payload.card_settings === "object") {
+              const nextCardSettings = deepClone(payload.card_settings);
+              if (this._hasPendingCardSettingsSave() && this._cardSettingsMap?.[slotKey]) {
+                nextCardSettings[slotKey] = deepClone(this._cardSettingsMap[slotKey]);
+              }
+              this._cardSettingsMap = nextCardSettings;
+            }
+            this._applyServerCardSettingsOverlay();
+            if (!this._hasPendingCardSettingsSave()) {
+              clearLocalConfigOverride(cardId);
+            }
             this._stateData = normalizeHistoryState(payload);
-            this._renderView();
+            this._applyConfigToView();
+            if (this._drawerOpen) {
+              this._mountDrawerContents();
+            }
           },
           { type: "aisle_flow/subscribe" }
         )
@@ -2388,26 +2556,32 @@ class AisleFlowHistoryCard extends HTMLElement {
 
     const editorMount = this.shadowRoot?.querySelector('[data-role="live-editor-mount"]');
     if (editorMount) {
-      let editor = editorMount.querySelector('[data-role="live-editor"]');
-      if (!editor) {
-        editor = document.createElement(EDITOR_TAG);
-        editor.dataset.role = "live-editor";
+      const locked = this._isCardSettingsLocked();
+      editorMount.hidden = locked;
+      if (!locked) {
+        let editor = editorMount.querySelector('[data-role="live-editor"]');
+        if (!editor) {
+          editor = document.createElement(EDITOR_TAG);
+          editor.dataset.role = "live-editor";
+          editor.dataset.liveDrawer = "true";
+          editor.hass = this._hass;
+          editor.addEventListener("config-changed", (ev) => {
+            this._handleLiveEditorConfigChanged(ev);
+          });
+          editorMount.appendChild(editor);
+        }
+        editor.dataset.liveDrawer = "true";
+        editor.dataset.pinkify = String(Boolean(this._userPinkify));
         editor.hass = this._hass;
-        editor.addEventListener("config-changed", (ev) => {
-          this._handleLiveEditorConfigChanged(ev);
-        });
-        editorMount.appendChild(editor);
+        editor.setConfig(this._config);
       }
-      editor.dataset.pinkify = String(Boolean(this._userPinkify));
-      editor.hass = this._hass;
-      editor.setConfig(this._config);
     }
   }
 
   _handleLiveEditorConfigChanged(ev) {
     ev.stopPropagation();
     const incoming = ev.detail?.config;
-    if (!incoming) return;
+    if (!incoming || this._isCardSettingsLocked()) return;
     const prevDefaultRange = this._config.default_range;
     const prevDefaultMode = this._config.default_chart_mode;
     const cardId = incoming.card_id || this._config.card_id || "default";
@@ -2423,86 +2597,96 @@ class AisleFlowHistoryCard extends HTMLElement {
       this._chartModeUserTouched = false;
       this._activeChartMode = this._config.default_chart_mode;
     }
+
+    if (this._isInsideEditDialog()) {
+      const dialogConfig = sanitizeCardConfig({
+        ...this._config,
+        card_id: cardId,
+        config_rev: Date.now(),
+      });
+      this._config = dialogConfig;
+      this._rawLovelaceConfig = deepClone(dialogConfig);
+      this._applyConfigToView();
+      this.dispatchEvent(
+        new CustomEvent("config-changed", {
+          detail: { config: deepClone(dialogConfig) },
+          bubbles: true,
+          composed: true,
+        })
+      );
+      return;
+    }
+
+    this._pendingCardSettingsSeq += 1;
+    const slotKey = `${CARD_TAG}:${cardId}`;
+    this._cardSettingsMap = {
+      ...this._cardSettingsMap,
+      [slotKey]: {
+        card_type: CARD_TAG,
+        card_id: cardId,
+        updated_at: Date.now(),
+        settings: extractHistoryFramingSettings(this._config),
+        base_config: extractHistoryBaseConfig(this._rawLovelaceConfig),
+      },
+    };
     this._applyConfigToView();
     writeLocalConfigOverride(cardId, this._config);
 
     clearTimeout(this._saveDebounceTimer);
     this._saveDebounceTimer = setTimeout(() => {
-      this._persistConfigToLovelace();
+      this._saveDebounceTimer = null;
+      this._persistCardSettingsToBackend();
     }, SAVE_DEBOUNCE_MS);
   }
 
-  _resolveDashboardUrlPath() {
-    let node = this;
-    while (node) {
-      if (typeof node.lovelacePath === "string" && node.lovelacePath.length > 0) {
-        return node.lovelacePath === "lovelace" ? null : node.lovelacePath;
+  async _persistCardSettingsToBackend() {
+    if (this._isCardSettingsLocked()) return;
+    const cardId = this._config.card_id || "default";
+    const slotKey = `${CARD_TAG}:${cardId}`;
+    const seq = this._pendingCardSettingsSeq;
+    if (
+      this._backendStatus === "unavailable" ||
+      typeof this._hass?.callWS !== "function"
+    ) {
+      if (seq > this._ackedCardSettingsSeq) {
+        this._ackedCardSettingsSeq = seq;
       }
-      if (node.lovelace && typeof node.lovelace.urlPath === "string") {
-        return node.lovelace.urlPath === "lovelace" ? null : node.lovelace.urlPath;
-      }
-      const root = typeof node.getRootNode === "function" ? node.getRootNode() : null;
-      node = node.parentElement || (root && root !== document ? root.host : null);
+      writeLocalConfigOverride(cardId, this._config);
+      return;
     }
-    const segments = (window.location?.pathname || "").split("/").filter(Boolean);
-    if (segments.length === 0 || segments[0] === "lovelace" || segments[0].endsWith(".html")) {
-      return null;
-    }
-    return segments[0];
-  }
-
-  async _persistConfigToLovelace() {
-    if (typeof this._hass?.callWS !== "function") return;
-    const previousCardId = this._config.card_id || "default";
-    const urlPath = this._resolveDashboardUrlPath();
     try {
-      const rawTree = await this._hass.callWS({
-        type: "lovelace/config",
-        url_path: urlPath,
+      const resp = await this._hass.callWS({
+        type: "aisle_flow/mutate",
+        action: "update_card_settings",
+        payload: {
+          card_type: CARD_TAG,
+          card_id: cardId,
+          settings: extractHistoryFramingSettings(this._config),
+          base_config: extractHistoryBaseConfig(this._rawLovelaceConfig),
+        },
+        op_id: generateEntityId("op"),
       });
-      const updatedTree = deepClone(rawTree);
-      const exactMatch =
-        this._config.card_id &&
-        this._config.card_id !== "default" &&
-        findCardInLovelaceNode(
-          updatedTree,
-          (c) => c.card_id === this._config.card_id && c.type === `custom:${CARD_TAG}`
-        );
-
-      let saved = false;
-      if (exactMatch) {
-        saved = replaceCardInLovelaceNode(
-          updatedTree,
-          (c) => c.card_id === this._config.card_id && c.type === `custom:${CARD_TAG}`,
-          this._config
-        );
-      } else {
-        const freshId =
-          this._config.card_id && this._config.card_id !== "default"
-            ? this._config.card_id
-            : AisleFlowHistoryCard.generateCardId();
-        this._config = {
-          ...this._config,
-          card_id: freshId,
-        };
-        saved = replaceCardInLovelaceNode(
-          updatedTree,
-          (c) => c.type === `custom:${CARD_TAG}` && (!c.card_id || c.card_id === previousCardId),
-          this._config
-        );
+      if (seq > this._ackedCardSettingsSeq) {
+        this._ackedCardSettingsSeq = seq;
       }
-
-      if (saved) {
-        await this._hass.callWS({
-          type: "lovelace/config/save",
-          url_path: urlPath,
-          config: updatedTree,
-        });
-        clearLocalConfigOverride(previousCardId);
-        clearLocalConfigOverride(this._config.card_id);
+      if (resp?.state?.card_settings && typeof resp.state.card_settings === "object") {
+        const nextCardSettings = deepClone(resp.state.card_settings);
+        if (this._hasPendingCardSettingsSave() && this._cardSettingsMap?.[slotKey]) {
+          nextCardSettings[slotKey] = deepClone(this._cardSettingsMap[slotKey]);
+        }
+        this._cardSettingsMap = nextCardSettings;
+      }
+      if (!this._hasPendingCardSettingsSave()) {
+        clearLocalConfigOverride(cardId);
       }
     } catch (err) {
-      console.debug(`[${CARD_TAG}] Lovelace config save fallback (localStorage kept):`, err?.message || err);
+      if (seq > this._ackedCardSettingsSeq) {
+        this._ackedCardSettingsSeq = seq;
+      }
+      console.debug(
+        `[${CARD_TAG}] Card settings save fallback (localStorage kept):`,
+        err?.message || err
+      );
     }
   }
 

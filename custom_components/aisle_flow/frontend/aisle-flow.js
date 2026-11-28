@@ -1,6 +1,6 @@
 /*!
  * Aisle Flow (aisle-flow)
- * @version 2.0.4
+ * @version 2.0.5
  * @author neural-tinker
  * @license MIT
  * Copyright (c) 2026 neural-tinker
@@ -10,7 +10,7 @@
 const CARD_TAG = "aisle-flow";
 const EDITOR_TAG = `${CARD_TAG}-editor`;
 const CARD_TITLE = "Aisle Flow";
-const CARD_VERSION = "2.0.4";
+const CARD_VERSION = "2.0.5";
 const CARD_DESCRIPTION =
   "Multi-store shared grocery list card with custom aisles, offline staple lookup, household history, and real-time household sync.";
 const CARD_PREFIX = "aisle_flow";
@@ -25,8 +25,16 @@ const SANDBOX_STORE_KEY = "aisle_flow_sandbox_store";
 const SYNC_CHANNEL_NAME = "aisle_flow_live_sync";
 const ASSET_BASE_URL = "/aisle_flow_static/assets";
 const SAVE_DEBOUNCE_MS = 500;
+const SIGNED_URL_REFRESH_MS = 240000;
 const PURCHASE_RETENTION_MIN_DAYS = 400;
 const MAX_PURCHASE_EVENTS_PER_ITEM = 250;
+const CARD_FRAMING_KEYS = Object.freeze([
+  "title",
+  "show_header",
+  "height_mode",
+  "card_height",
+  "compact_density",
+]);
 
 let lastKnownActiveUserId = null;
 const memoryStateCacheByUser = new Map();
@@ -655,14 +663,79 @@ function readSessionLastUserId() {
 
 function sanitizeImageForLocalCache(img) {
   if (!img || typeof img !== "object" || !img.url) return null;
-  const url = String(img.url);
-  if (url.startsWith("data:") && url.length > 8192) {
+  const rawUrl = String(img.url);
+  if (rawUrl.startsWith("data:") && rawUrl.length > 8192) {
     return null;
   }
+  const cleanUrl = rawUrl.includes("/api/aisle_flow/image/")
+    ? rawUrl.split("?")[0]
+    : rawUrl;
   return {
-    url,
+    url: cleanUrl,
     image_id: img.image_id ? String(img.image_id) : null,
   };
+}
+
+function extractAisleFlowFramingSettings(cfg) {
+  const src = cfg && typeof cfg === "object" ? cfg : {};
+  const rawHeight = Number(src.card_height);
+  return {
+    title:
+      typeof src.title === "string" ? src.title : DEFAULT_CONFIG.title,
+    show_header: src.show_header !== false,
+    height_mode: ["auto", "fullscreen", "fixed"].includes(src.height_mode)
+      ? src.height_mode
+      : "auto",
+    card_height: Number.isFinite(rawHeight)
+      ? Math.min(800, Math.max(300, Math.round(rawHeight)))
+      : DEFAULT_CONFIG.card_height,
+    compact_density: Boolean(src.compact_density),
+  };
+}
+
+function extractAisleFlowBaseConfig(rawCfg) {
+  const src = rawCfg && typeof rawCfg === "object" ? rawCfg : {};
+  const out = {};
+  for (const k of CARD_FRAMING_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(src, k)) {
+      out[k] = src[k];
+    }
+  }
+  const crev = Number(src.config_rev || 0);
+  if (crev > 0) {
+    out.config_rev = Math.trunc(crev);
+  }
+  return out;
+}
+
+function mergeAisleFlowCardSettings(rawLovelaceCfg, serverEntry) {
+  const base = rawLovelaceCfg && typeof rawLovelaceCfg === "object" ? rawLovelaceCfg : {};
+  const out = {};
+  if (!serverEntry || typeof serverEntry !== "object" || !serverEntry.settings) {
+    return out;
+  }
+  const lovelaceRev = Number(base.config_rev || 0);
+  const entryRev = Number(serverEntry.updated_at || 0);
+  if (lovelaceRev > 0 && lovelaceRev >= entryRev) {
+    return out;
+  }
+  const snap =
+    serverEntry.base_config && typeof serverEntry.base_config === "object"
+      ? serverEntry.base_config
+      : {};
+  for (const k of CARD_FRAMING_KEYS) {
+    const rawHas = Object.prototype.hasOwnProperty.call(base, k);
+    const snapHas = Object.prototype.hasOwnProperty.call(snap, k);
+    const editedInLovelace =
+      rawHas !== snapHas || (rawHas && String(base[k]) !== String(snap[k]));
+    if (
+      !editedInLovelace &&
+      Object.prototype.hasOwnProperty.call(serverEntry.settings, k)
+    ) {
+      out[k] = serverEntry.settings[k];
+    }
+  }
+  return out;
 }
 
 function sanitizeStoreDataForLocalCache(storeData) {
@@ -701,6 +774,7 @@ function readCachedUserState(userId) {
     return {
       storeData: deepClone(inMem.storeData),
       globalSettings: inMem.globalSettings ? deepClone(inMem.globalSettings) : null,
+      cardSettings: inMem.cardSettings ? deepClone(inMem.cardSettings) : null,
     };
   }
   try {
@@ -714,6 +788,10 @@ function readCachedUserState(userId) {
           parsed.globalSettings && typeof parsed.globalSettings === "object"
             ? parsed.globalSettings
             : null,
+        cardSettings:
+          parsed.cardSettings && typeof parsed.cardSettings === "object"
+            ? parsed.cardSettings
+            : null,
       };
       memoryStateCacheByUser.set(clean, deepClone(entry));
       return entry;
@@ -724,7 +802,12 @@ function readCachedUserState(userId) {
   return null;
 }
 
-function writeCachedUserState(userId, storeData, globalSettings = null) {
+function writeCachedUserState(
+  userId,
+  storeData,
+  globalSettings = null,
+  cardSettings = null
+) {
   const clean = String(userId || "").trim();
   if (!clean || clean === "local_user" || !storeData || typeof storeData !== "object") {
     return;
@@ -732,12 +815,14 @@ function writeCachedUserState(userId, storeData, globalSettings = null) {
   memoryStateCacheByUser.set(clean, {
     storeData: deepClone(storeData),
     globalSettings: globalSettings ? deepClone(globalSettings) : null,
+    cardSettings: cardSettings ? deepClone(cardSettings) : null,
   });
   try {
     const compactPayload = {
       updated_at: Date.now(),
       storeData: sanitizeStoreDataForLocalCache(storeData),
       globalSettings: globalSettings ? deepClone(globalSettings) : null,
+      cardSettings: cardSettings ? deepClone(cardSettings) : null,
     };
     window.localStorage.setItem(
       getUserStateCacheStorageKey(clean),
@@ -848,98 +933,6 @@ function resolveAssetUrl(relativePath, hass = null) {
   }
 
   return canonicalPath;
-}
-
-function findCardInLovelaceNode(node, matcher) {
-  if (!node || typeof node !== "object") {
-    return null;
-  }
-
-  if (Array.isArray(node.views)) {
-    for (const view of node.views) {
-      const found = findCardInLovelaceNode(view, matcher);
-      if (found) return found;
-    }
-  }
-
-  if (Array.isArray(node.sections)) {
-    for (const section of node.sections) {
-      const found = findCardInLovelaceNode(section, matcher);
-      if (found) return found;
-    }
-  }
-
-  for (const arrayKey of ["cards", "elements", "badges"]) {
-    if (Array.isArray(node[arrayKey])) {
-      for (let i = 0; i < node[arrayKey].length; i += 1) {
-        const child = node[arrayKey][i];
-        if (child && typeof child === "object" && matcher(child)) {
-          return child;
-        }
-        const nested = findCardInLovelaceNode(child, matcher);
-        if (nested) return nested;
-      }
-    }
-  }
-
-  if (node.card && typeof node.card === "object") {
-    if (matcher(node.card)) {
-      return node.card;
-    }
-    const nested = findCardInLovelaceNode(node.card, matcher);
-    if (nested) return nested;
-  }
-
-  return null;
-}
-
-function replaceCardInLovelaceNode(node, matcher, replacement) {
-  if (!node || typeof node !== "object") {
-    return false;
-  }
-
-  if (Array.isArray(node.views)) {
-    for (const view of node.views) {
-      if (replaceCardInLovelaceNode(view, matcher, replacement)) {
-        return true;
-      }
-    }
-  }
-
-  if (Array.isArray(node.sections)) {
-    for (const section of node.sections) {
-      if (replaceCardInLovelaceNode(section, matcher, replacement)) {
-        return true;
-      }
-    }
-  }
-
-  for (const arrayKey of ["cards", "elements", "badges"]) {
-    if (Array.isArray(node[arrayKey])) {
-      for (let i = 0; i < node[arrayKey].length; i += 1) {
-        const child = node[arrayKey][i];
-        if (child && typeof child === "object" && matcher(child)) {
-          node[arrayKey][i] = deepClone(replacement);
-          return true;
-        }
-        if (replaceCardInLovelaceNode(child, matcher, replacement)) {
-          return true;
-        }
-      }
-    }
-  }
-
-  if (node.card && typeof node.card === "object") {
-    if (matcher(node.card)) {
-      node.card = deepClone(replacement);
-      return true;
-    }
-    if (replaceCardInLovelaceNode(node.card, matcher, replacement)) {
-      return true;
-    }
-  }
-
-  return false;
 }
 
 function cloneDefaultAisles() {
@@ -1437,13 +1430,24 @@ class AisleFlowEditor extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._config = deepClone(DEFAULT_CONFIG);
+    this._rawIncomingConfig = {};
     this._hass = null;
     this._rendered = false;
+    this._hydratedBackendCardId = null;
+    this._globalSettingsDebounceTimer = null;
+  }
+
+  disconnectedCallback() {
+    if (this._globalSettingsDebounceTimer) {
+      clearTimeout(this._globalSettingsDebounceTimer);
+      this._globalSettingsDebounceTimer = null;
+    }
   }
 
   set hass(hass) {
     this._hass = hass;
     this._syncAdminVisibility();
+    this._hydrateFromBackendIfNeeded();
   }
 
   get hass() {
@@ -1455,6 +1459,7 @@ class AisleFlowEditor extends HTMLElement {
     delete incoming.accent_color;
     delete incoming.pinkify_theme;
     delete incoming.store_data;
+    this._rawIncomingConfig = deepClone(incoming);
     const merged = {
       ...deepClone(DEFAULT_CONFIG),
       ...incoming,
@@ -1471,6 +1476,55 @@ class AisleFlowEditor extends HTMLElement {
     }
     this._syncAdminVisibility();
     this._syncControlsFromConfig();
+    this._hydrateFromBackendIfNeeded();
+  }
+
+  async _hydrateFromBackendIfNeeded() {
+    if (
+      this.dataset?.liveDrawer === "true" ||
+      typeof this._hass?.callWS !== "function"
+    ) {
+      return;
+    }
+    const cardId = this._config?.card_id || "default";
+    if (this._hydratedBackendCardId === cardId) {
+      return;
+    }
+    this._hydratedBackendCardId = cardId;
+    try {
+      const state = await this._hass.callWS({ type: "aisle_flow/get_state" });
+      if (!state || typeof state !== "object") return;
+      const slotKey = `${CARD_TAG}:${cardId}`;
+      const framingOverlay = mergeAisleFlowCardSettings(
+        this._rawIncomingConfig,
+        state.card_settings?.[slotKey]
+      );
+      const gs =
+        state.global_settings && typeof state.global_settings === "object"
+          ? state.global_settings
+          : null;
+      const next = {
+        ...this._config,
+        ...framingOverlay,
+        ...(gs
+          ? {
+              ...normalizeAdminLockFields(gs),
+              history_expiration_days:
+                Number(gs.history_expiration_days) ||
+                this._config.history_expiration_days,
+              history_max_items:
+                Number(gs.history_max_items) || this._config.history_max_items,
+              undo_timeout_sec:
+                Number(gs.undo_timeout_sec) || this._config.undo_timeout_sec,
+            }
+          : {}),
+      };
+      this._config = next;
+      this._syncAdminVisibility();
+      this._syncControlsFromConfig();
+    } catch (_) {
+      // Standalone mode or integration not yet loaded
+    }
   }
 
   _isCurrentUserAdmin() {
@@ -2050,13 +2104,43 @@ class AisleFlowEditor extends HTMLElement {
   }
 
   _emitConfigChanged(updatedConfig) {
-    if (updatedConfig.card_id) {
-      clearLocalConfigOverride(updatedConfig.card_id);
+    const outConfig = deepClone(updatedConfig);
+    if (outConfig.card_id) {
+      clearLocalConfigOverride(outConfig.card_id);
+    }
+
+    if (this.dataset?.liveDrawer !== "true") {
+      outConfig.config_rev = Date.now();
+      this._config = deepClone(outConfig);
+      if (typeof this._hass?.callWS === "function") {
+        if (this._globalSettingsDebounceTimer) {
+          clearTimeout(this._globalSettingsDebounceTimer);
+        }
+        this._globalSettingsDebounceTimer = setTimeout(() => {
+          this._globalSettingsDebounceTimer = null;
+          if (typeof this._hass?.callWS !== "function") return;
+          const payload = {
+            history_expiration_days: Number(outConfig.history_expiration_days) || 180,
+            history_max_items: Number(outConfig.history_max_items) || 400,
+            undo_timeout_sec: Number(outConfig.undo_timeout_sec) || 10,
+          };
+          if (this._isCurrentUserAdmin()) {
+            Object.assign(payload, normalizeAdminLockFields(outConfig));
+          }
+          this._hass
+            .callWS({
+              type: "aisle_flow/mutate",
+              action: "update_global_settings",
+              payload,
+            })
+            .catch(() => {});
+        }, 350);
+      }
     }
 
     this.dispatchEvent(
       new CustomEvent("config-changed", {
-        detail: { config: deepClone(updatedConfig) },
+        detail: { config: outConfig },
         bubbles: true,
         composed: true,
       })
@@ -3678,6 +3762,8 @@ class AisleFlowCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._config = deepClone(DEFAULT_CONFIG);
+    this._rawLovelaceConfig = {};
+    this._cardSettingsMap = {};
     this._storeData = createEmptyStoreData();
     this._hass = null;
     this._isPanel = false;
@@ -3699,6 +3785,8 @@ class AisleFlowCard extends HTMLElement {
     this._undoTimer = null;
     this._syncPending = false;
     this._offlineRetryTimer = null;
+    this._signedUrlRefreshTimer = null;
+    this._lastImageErrorRefreshAt = 0;
     this._backendStatus = "idle"; // "idle" | "connecting" | "connected" | "unavailable"
     this._backendHydrated = false;
     this._cacheHydrated = false;
@@ -3782,6 +3870,21 @@ class AisleFlowCard extends HTMLElement {
     }
 
     this._storeData = normalizeStoreData(cached.storeData);
+    if (cached.cardSettings && typeof cached.cardSettings === "object") {
+      this._cardSettingsMap = deepClone(cached.cardSettings);
+    }
+    const cardId = this._config?.card_id || "default";
+    const slotKey = `${CARD_TAG}:${cardId}`;
+    const framingOverlay = mergeAisleFlowCardSettings(
+      this._rawLovelaceConfig,
+      this._cardSettingsMap?.[slotKey]
+    );
+    if (Object.keys(framingOverlay).length > 0) {
+      this._config = {
+        ...this._config,
+        ...framingOverlay,
+      };
+    }
     if (cached.globalSettings && typeof cached.globalSettings === "object") {
       const gs = cached.globalSettings;
       this._config = {
@@ -3813,7 +3916,12 @@ class AisleFlowCard extends HTMLElement {
       history_max_items: Number(this._config.history_max_items) || 400,
       undo_timeout_sec: Number(this._config.undo_timeout_sec) || 10,
     };
-    writeCachedUserState(userId, this._storeData, globalSettings);
+    writeCachedUserState(
+      userId,
+      this._storeData,
+      globalSettings,
+      this._cardSettingsMap
+    );
 
     if (broadcast && this._broadcastChannel) {
       try {
@@ -3823,6 +3931,7 @@ class AisleFlowCard extends HTMLElement {
           user_id: userId,
           store_data: this._storeData,
           global_settings: globalSettings,
+          card_settings: this._cardSettingsMap,
         });
       } catch (_) {}
     }
@@ -3851,9 +3960,20 @@ class AisleFlowCard extends HTMLElement {
     delete clonedIncoming.accent_color;
     delete clonedIncoming.pinkify_theme;
     delete clonedIncoming.store_data;
+    this._rawLovelaceConfig = deepClone(clonedIncoming);
+
     const resolvedCardId =
       clonedIncoming.card_id || this._config?.card_id || "default";
-    const localOverride = readLocalConfigOverride(resolvedCardId) || {};
+    const slotKey = `${CARD_TAG}:${resolvedCardId}`;
+    const serverFramingOverlay = mergeAisleFlowCardSettings(
+      this._rawLovelaceConfig,
+      this._cardSettingsMap?.[slotKey]
+    );
+    const useLocalOverride =
+      !this._backendHydrated || this._backendStatus !== "connected";
+    const localOverride = useLocalOverride
+      ? readLocalConfigOverride(resolvedCardId) || {}
+      : {};
     delete localOverride.accent_color;
     delete localOverride.pinkify_theme;
     delete localOverride.store_data;
@@ -3880,6 +4000,7 @@ class AisleFlowCard extends HTMLElement {
     const mergedConfig = {
       ...deepClone(DEFAULT_CONFIG),
       ...clonedIncoming,
+      ...serverFramingOverlay,
       ...localOverride,
       ...hydratedGlobalSettings,
       type: `custom:${CARD_TAG}`,
@@ -4082,7 +4203,11 @@ class AisleFlowCard extends HTMLElement {
     if (this._saveDebounceTimer) {
       clearTimeout(this._saveDebounceTimer);
       this._saveDebounceTimer = null;
-      this._persistConfigToLovelace();
+      this._persistCardSettingsToBackend();
+    }
+    if (this._signedUrlRefreshTimer) {
+      clearTimeout(this._signedUrlRefreshTimer);
+      this._signedUrlRefreshTimer = null;
     }
     if (this._undoTimer) {
       clearTimeout(this._undoTimer);
@@ -4996,6 +5121,9 @@ class AisleFlowCard extends HTMLElement {
         imgEl.style.width = "";
       }
     };
+    imgEl.onerror = () => {
+      this._handleSignedImageError(item?.image);
+    };
     imgEl.src = src;
 
     if (typeof this._resetPhotoLightboxTransform === "function") {
@@ -5028,6 +5156,7 @@ class AisleFlowCard extends HTMLElement {
     }
     if (imgEl) {
       imgEl.onload = null;
+      imgEl.onerror = null;
     }
     if (typeof window !== "undefined") {
       window.removeEventListener("keydown", this._boundLightboxKeyDown, true);
@@ -5079,12 +5208,14 @@ class AisleFlowCard extends HTMLElement {
         if (!liveEditor) {
           liveEditor = document.createElement(EDITOR_TAG);
           liveEditor.dataset.role = "live-editor";
+          liveEditor.dataset.liveDrawer = "true";
           liveEditor.hass = this._hass;
           liveEditor.addEventListener("config-changed", (ev) => {
             this._handleLiveEditorConfigChanged(ev);
           });
           editorMount.appendChild(liveEditor);
         }
+        liveEditor.dataset.liveDrawer = "true";
         liveEditor.dataset.pinkify = String(Boolean(this._userPinkify));
         liveEditor.hass = this._hass;
         liveEditor.setConfig(this._config);
@@ -5241,8 +5372,16 @@ class AisleFlowCard extends HTMLElement {
           msg.user_id === (this._hass?.user?.id ? String(this._hass.user.id) : this._hydratedForUserId) &&
           msg.store_data
         ) {
-          writeCachedUserState(msg.user_id, msg.store_data, msg.global_settings || null);
+          writeCachedUserState(
+            msg.user_id,
+            msg.store_data,
+            msg.global_settings || null,
+            msg.card_settings || this._cardSettingsMap
+          );
           if (!this._backendHydrated) {
+            if (msg.card_settings && typeof msg.card_settings === "object") {
+              this._cardSettingsMap = deepClone(msg.card_settings);
+            }
             this._storeData = normalizeStoreData(msg.store_data);
             this._cacheHydrated = true;
             this._hydratedForUserId = String(msg.user_id);
@@ -5437,22 +5576,60 @@ class AisleFlowCard extends HTMLElement {
       this._backendRevision = incomingRev;
     }
 
-    if (statePayload.global_settings && typeof statePayload.global_settings === "object") {
-      const gs = statePayload.global_settings;
-      this._config = {
-        ...this._config,
-        ...normalizeAdminLockFields(gs),
-        history_expiration_days:
-          Number(gs.history_expiration_days) || this._config.history_expiration_days,
-        history_max_items:
-          Number(gs.history_max_items) || this._config.history_max_items,
-        undo_timeout_sec:
-          Number(gs.undo_timeout_sec) || this._config.undo_timeout_sec,
-      };
-      const liveEditor = this.shadowRoot?.querySelector('[data-role="live-editor"]');
-      if (liveEditor && typeof liveEditor.setConfig === "function") {
-        liveEditor.setConfig(this._config);
+    const resolvedCardId = this._config.card_id || "default";
+    const slotKey = `${CARD_TAG}:${resolvedCardId}`;
+    if (statePayload.card_settings && typeof statePayload.card_settings === "object") {
+      const nextCardSettings = deepClone(statePayload.card_settings);
+      if (this._saveDebounceTimer && this._cardSettingsMap?.[slotKey]) {
+        nextCardSettings[slotKey] = deepClone(this._cardSettingsMap[slotKey]);
       }
+      this._cardSettingsMap = nextCardSettings;
+    }
+
+    const framingOverlay = mergeAisleFlowCardSettings(
+      this._rawLovelaceConfig,
+      this._cardSettingsMap?.[slotKey]
+    );
+
+    const gs =
+      statePayload.global_settings && typeof statePayload.global_settings === "object"
+        ? statePayload.global_settings
+        : null;
+
+    this._config = {
+      ...deepClone(DEFAULT_CONFIG),
+      ...deepClone(this._rawLovelaceConfig),
+      ...framingOverlay,
+      ...(gs
+        ? {
+            ...normalizeAdminLockFields(gs),
+            history_expiration_days:
+              Number(gs.history_expiration_days) || this._config.history_expiration_days,
+            history_max_items:
+              Number(gs.history_max_items) || this._config.history_max_items,
+            undo_timeout_sec:
+              Number(gs.undo_timeout_sec) || this._config.undo_timeout_sec,
+          }
+        : {
+            ...normalizeAdminLockFields(this._config),
+            history_expiration_days: this._config.history_expiration_days,
+            history_max_items: this._config.history_max_items,
+            undo_timeout_sec: this._config.undo_timeout_sec,
+          }),
+      type: `custom:${CARD_TAG}`,
+      card_id: resolvedCardId,
+    };
+    delete this._config.accent_color;
+    delete this._config.pinkify_theme;
+    delete this._config.store_data;
+
+    if (!this._saveDebounceTimer && this._pendingOps.length === 0) {
+      clearLocalConfigOverride(resolvedCardId);
+    }
+
+    const liveEditor = this.shadowRoot?.querySelector('[data-role="live-editor"]');
+    if (liveEditor && typeof liveEditor.setConfig === "function") {
+      liveEditor.setConfig(this._config);
     }
 
     this._storeData = normalizeStoreData({
@@ -5464,10 +5641,15 @@ class AisleFlowCard extends HTMLElement {
       this._hydratedForUserId = currentUid;
     }
     this._persistUserStateCache({ broadcast: false });
+    this._scheduleSignedUrlRefreshIfNeeded();
 
     this._updateSyncIndicator();
 
     if (!this._domBuilt || this._pickerPreviewMode) return;
+
+    const viewport = this.shadowRoot.querySelector('[data-role="viewport"]');
+    this._applyFullscreenHeight(viewport);
+    this.dataset.compact = String(Boolean(this._config.compact_density));
 
     if (this._activeStoreId) {
       const activeStore = this._getStoreById(this._activeStoreId);
@@ -5636,9 +5818,6 @@ class AisleFlowCard extends HTMLElement {
         if (this._pendingOps.length > 0) {
           this._flushPendingMutations();
         }
-        if (this._syncPending) {
-          this._persistConfigToLovelace();
-        }
       }
     }, 2500);
   }
@@ -5654,9 +5833,6 @@ class AisleFlowCard extends HTMLElement {
       Object.assign(updated, prevLocks);
     }
 
-    const hadPersistedCardId = Boolean(
-      this._config?.card_id && this._config.card_id !== "default"
-    );
     const prevTitle = String(this._config.title ?? DEFAULT_CONFIG.title);
     const prevShowHeader = Boolean(this._config.show_header !== false);
     const prevHeightMode = String(this._config.height_mode || "auto");
@@ -5668,7 +5844,7 @@ class AisleFlowCard extends HTMLElement {
     const prevUndoSec = Number(this._config.undo_timeout_sec);
 
     const cardId =
-      updated.card_id || this._config?.card_id || AisleFlowCard.generateCardId();
+      updated.card_id || this._config?.card_id || "default";
 
     const merged = {
       ...deepClone(DEFAULT_CONFIG),
@@ -5693,7 +5869,6 @@ class AisleFlowCard extends HTMLElement {
       Number(this._config.history_max_items) !== prevMaxItems ||
       Number(this._config.undo_timeout_sec) !== prevUndoSec;
     const framingChanged =
-      !hadPersistedCardId ||
       String(this._config.title ?? DEFAULT_CONFIG.title) !== prevTitle ||
       Boolean(this._config.show_header !== false) !== prevShowHeader ||
       String(this._config.height_mode || "auto") !== prevHeightMode ||
@@ -5715,166 +5890,127 @@ class AisleFlowCard extends HTMLElement {
       }
     }
 
+    if (this._isInsideEditDialog()) {
+      const dialogConfig = {
+        ...deepClone(this._config),
+        config_rev: Date.now(),
+      };
+      this._rawLovelaceConfig = deepClone(dialogConfig);
+      this._applyConfigToView();
+      if (this._drawerOpen) {
+        this._syncSettingsDrawerSections();
+      }
+      this.dispatchEvent(
+        new CustomEvent("config-changed", {
+          detail: { config: dialogConfig },
+          bubbles: true,
+          composed: true,
+        })
+      );
+      return;
+    }
+
+    if (framingChanged && !this._isCardSettingsLocked()) {
+      const slotKey = `${CARD_TAG}:${cardId}`;
+      this._cardSettingsMap = {
+        ...this._cardSettingsMap,
+        [slotKey]: {
+          card_type: CARD_TAG,
+          card_id: cardId,
+          updated_at: Date.now(),
+          settings: extractAisleFlowFramingSettings(this._config),
+          base_config: extractAisleFlowBaseConfig(this._rawLovelaceConfig),
+        },
+      };
+      writeLocalConfigOverride(cardId, this._config);
+      this._scheduleCardSettingsSave();
+    } else if (this._backendStatus === "unavailable") {
+      writeLocalConfigOverride(cardId, this._config);
+    }
+
     this._persistUserStateCache({ broadcast: false });
     this._saveUiSessionState(cardId);
     this._applyConfigToView();
     if (this._drawerOpen) {
       this._syncSettingsDrawerSections();
     }
-
-    // Only rewrite Lovelace dashboard config when per-card framing options changed
-    // (or when running without the connected integration), avoiding unnecessary HA card remounts.
-    if (framingChanged || this._backendStatus !== "connected") {
-      writeLocalConfigOverride(cardId, this._config);
-      this._scheduleLovelaceSave();
-    } else {
-      clearLocalConfigOverride(cardId);
-    }
   }
 
-  _scheduleLovelaceSave() {
+  _scheduleCardSettingsSave() {
     if (this._saveDebounceTimer) {
       clearTimeout(this._saveDebounceTimer);
     }
     this._saveDebounceTimer = setTimeout(() => {
       this._saveDebounceTimer = null;
-      this._persistConfigToLovelace();
+      this._persistCardSettingsToBackend();
     }, SAVE_DEBOUNCE_MS);
   }
 
-  _resolveDashboardUrlPath() {
-    let node = this;
-    while (node) {
-      if (typeof node.lovelacePath === "string" && node.lovelacePath.length > 0) {
-        return node.lovelacePath === "lovelace" ? null : node.lovelacePath;
-      }
-      if (node.lovelace && typeof node.lovelace === "object" && "urlPath" in node.lovelace) {
-        const up = node.lovelace.urlPath;
-        if (up === null || up === "lovelace") {
-          return null;
-        }
-        if (typeof up === "string" && up.length > 0) {
-          return up;
-        }
-      }
-      const root = typeof node.getRootNode === "function" ? node.getRootNode() : null;
-      if (node.parentElement) {
-        node = node.parentElement;
-      } else if (root && root !== document && root.host) {
-        node = root.host;
-      } else {
-        node = null;
-      }
-    }
-
-    const segments = (window.location?.pathname || "").split("/").filter(Boolean);
+  _persistCardSettingsToBackend() {
+    if (this._isCardSettingsLocked()) return;
+    const cardId = this._config.card_id || "default";
     if (
-      segments.length === 0 ||
-      segments[0] === "lovelace" ||
-      segments[0] === "home" ||
-      segments[0].endsWith(".html")
+      this._backendStatus === "unavailable" ||
+      typeof this._hass?.connection?.subscribeMessage !== "function"
     ) {
-      return null;
+      writeLocalConfigOverride(cardId, this._config);
+      return;
     }
-    return segments[0];
+    this._dispatchStoreMutation("update_card_settings", {
+      card_type: CARD_TAG,
+      card_id: cardId,
+      settings: extractAisleFlowFramingSettings(this._config),
+      base_config: extractAisleFlowBaseConfig(this._rawLovelaceConfig),
+    });
   }
 
-  async _persistConfigToLovelace() {
-    if (!this._hass || typeof this._hass.callWS !== "function") {
+  _hasBackendMediaImages() {
+    for (const store of this._storeData?.lists || []) {
+      for (const item of store?.items || []) {
+        const u = String(item?.image?.url || "");
+        if (u.includes("/api/aisle_flow/image/")) return true;
+      }
+    }
+    for (const hist of this._storeData?.history || []) {
+      const u = String(hist?.image?.url || "");
+      if (u.includes("/api/aisle_flow/image/")) return true;
+    }
+    return false;
+  }
+
+  _scheduleSignedUrlRefreshIfNeeded() {
+    if (this._signedUrlRefreshTimer) {
+      clearTimeout(this._signedUrlRefreshTimer);
+      this._signedUrlRefreshTimer = null;
+    }
+    if (
+      !this.isConnected ||
+      this._pickerPreviewMode ||
+      this._backendStatus !== "connected" ||
+      !this._hasBackendMediaImages()
+    ) {
       return;
     }
-
-    if (this._hass.connected === false) {
-      this._syncPending = true;
-      this._updateSyncIndicator();
-      this._scheduleOfflineMutationRetry();
-      return;
-    }
-
-    const previousCardId = this._config.card_id || "default";
-    let urlPath = this._resolveDashboardUrlPath();
-
-    try {
-      let currentTree;
-      try {
-        currentTree = await this._hass.callWS({
-          type: "lovelace/config",
-          url_path: urlPath,
-        });
-      } catch (cfgErr) {
-        if (urlPath !== null && String(cfgErr?.code || "") === "config_not_found") {
-          urlPath = null;
-          currentTree = await this._hass.callWS({
-            type: "lovelace/config",
-            url_path: null,
-          });
-        } else {
-          throw cfgErr;
-        }
+    this._signedUrlRefreshTimer = setTimeout(() => {
+      this._signedUrlRefreshTimer = null;
+      if (
+        this.isConnected &&
+        !this._pickerPreviewMode &&
+        this._backendStatus === "connected"
+      ) {
+        this._pullBackendStateNow();
       }
+    }, SIGNED_URL_REFRESH_MS);
+  }
 
-      const persistedConfig = deepClone(this._config);
-      delete persistedConfig.accent_color;
-      delete persistedConfig.pinkify_theme;
-      delete persistedConfig.store_data;
-      if (!persistedConfig.card_id || persistedConfig.card_id === "default") {
-        persistedConfig.card_id = AisleFlowCard.generateCardId();
-      }
-
-      const existingCard = findCardInLovelaceNode(
-        currentTree,
-        (node) => node.card_id && node.card_id === this._config.card_id
-      );
-      if (existingCard && JSON.stringify(existingCard) === JSON.stringify(persistedConfig)) {
-        this._config = persistedConfig;
-        this._syncPending = false;
-        this._updateSyncIndicator();
-        clearLocalConfigOverride(previousCardId);
-        clearLocalConfigOverride(persistedConfig.card_id);
-        return;
-      }
-
-      const updatedTree = deepClone(currentTree);
-      let matched = replaceCardInLovelaceNode(
-        updatedTree,
-        (node) => node.card_id && node.card_id === this._config.card_id,
-        persistedConfig
-      );
-
-      if (!matched) {
-        matched = replaceCardInLovelaceNode(
-          updatedTree,
-          (node) => node.type === `custom:${CARD_TAG}` && !node.card_id,
-          persistedConfig
-        );
-      }
-
-      if (!matched) {
-        return;
-      }
-
-      this._saveUiSessionState(previousCardId);
-      this._saveUiSessionState(persistedConfig.card_id);
-
-      await this._hass.callWS({
-        type: "lovelace/config/save",
-        url_path: urlPath,
-        config: updatedTree,
-      });
-
-      this._config = persistedConfig;
-      this._saveUiSessionState(persistedConfig.card_id);
-      this._syncPending = false;
-      this._updateSyncIndicator();
-      clearLocalConfigOverride(previousCardId);
-      clearLocalConfigOverride(persistedConfig.card_id);
-    } catch (err) {
-      this._syncPending = false;
-      this._updateSyncIndicator();
-      console.debug(
-        `[${CARD_TAG}] Lovelace WS save unavailable, retaining localStorage override:`,
-        err?.message || err
-      );
+  _handleSignedImageError(imageObj) {
+    const u = String(imageObj?.url || "");
+    if (!u.includes("/api/aisle_flow/image/")) return;
+    const now = Date.now();
+    if (now - this._lastImageErrorRefreshAt < 10000) return;
+    this._lastImageErrorRefreshAt = now;
+    if (this.isConnected && !this._pickerPreviewMode) {
+      this._pullBackendStateNow();
     }
   }
 
@@ -6163,15 +6299,23 @@ class AisleFlowCard extends HTMLElement {
 
   _resolveImageDisplayUrl(imageObj) {
     if (!imageObj || !imageObj.url) return "";
-    if (imageObj.url.startsWith("data:") || /^https?:/i.test(imageObj.url)) {
-      return imageObj.url;
+    const rawUrl = String(imageObj.url);
+    if (
+      rawUrl.includes("/api/aisle_flow/image/") &&
+      !rawUrl.includes("authSig=") &&
+      this._backendStatus !== "unavailable"
+    ) {
+      return "";
+    }
+    if (rawUrl.startsWith("data:") || /^https?:/i.test(rawUrl)) {
+      return rawUrl;
     }
     if (typeof this._hass?.hassUrl === "function") {
       try {
-        return this._hass.hassUrl(imageObj.url);
+        return this._hass.hassUrl(rawUrl);
       } catch (_) {}
     }
-    return imageObj.url;
+    return rawUrl;
   }
 
   _cleanupOrphanedImages(_candidateImageIds = []) {
@@ -7578,7 +7722,8 @@ class AisleFlowCard extends HTMLElement {
           ev.stopPropagation();
         });
 
-        if (item.image?.url) {
+        const thumbSrc = this._resolveImageDisplayUrl(item.image);
+        if (thumbSrc) {
           const thumbBtn = document.createElement("button");
           thumbBtn.type = "button";
           thumbBtn.className = "item-thumb-btn";
@@ -7590,7 +7735,10 @@ class AisleFlowCard extends HTMLElement {
           thumb.className = "item-thumb";
           thumb.alt = item.name;
           thumb.decoding = "async";
-          thumb.src = this._resolveImageDisplayUrl(item.image);
+          thumb.addEventListener("error", () => {
+            this._handleSignedImageError(item.image);
+          });
+          thumb.src = thumbSrc;
           thumbBtn.appendChild(thumb);
 
           thumbBtn.addEventListener("click", (ev) => {
@@ -8017,9 +8165,13 @@ class AisleFlowCard extends HTMLElement {
       previewImg.className = "item-thumb";
       previewImg.style.cssText = "width:52px;height:52px;cursor:zoom-in;";
       previewImg.title = "Click to enlarge photo";
-      previewImg.hidden = !draftImage?.url;
-      if (draftImage?.url) {
-        previewImg.src = this._resolveImageDisplayUrl(draftImage);
+      previewImg.addEventListener("error", () => {
+        this._handleSignedImageError(draftImage);
+      });
+      const initialPreviewSrc = this._resolveImageDisplayUrl(draftImage);
+      previewImg.hidden = !initialPreviewSrc;
+      if (initialPreviewSrc) {
+        previewImg.src = initialPreviewSrc;
       }
       previewImg.addEventListener("click", (ev) => {
         ev.stopPropagation();
@@ -8061,8 +8213,11 @@ class AisleFlowCard extends HTMLElement {
         uploadBtn.disabled = true;
         try {
           draftImage = await this._uploadItemImage(file);
-          previewImg.src = this._resolveImageDisplayUrl(draftImage);
-          previewImg.hidden = false;
+          const nextPreviewSrc = this._resolveImageDisplayUrl(draftImage);
+          if (nextPreviewSrc) {
+            previewImg.src = nextPreviewSrc;
+            previewImg.hidden = false;
+          }
           removePhotoBtn.hidden = false;
           uploadBtn.textContent = "Change Photo";
         } catch (_) {

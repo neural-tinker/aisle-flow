@@ -11,6 +11,7 @@ from homeassistant.exceptions import Unauthorized
 import voluptuous as vol
 
 from .const import DOMAIN
+from .http_views import async_sign_state_images
 from .storage import AisleFlowStoreManager
 
 
@@ -52,7 +53,12 @@ async def ws_get_state(
         return
     await manager.async_load()
     user_id = connection.user.id if connection.user else None
-    connection.send_result(msg["id"], manager.get_state_for_user(user_id))
+    signed_state = async_sign_state_images(
+        hass,
+        manager.get_state_for_user(user_id),
+        refresh_token_id=connection.refresh_token_id,
+    )
+    connection.send_result(msg["id"], signed_state)
 
 
 @websocket_api.websocket_command(
@@ -78,12 +84,16 @@ async def ws_subscribe(
     await manager.async_load()
     msg_id = msg["id"]
     user_id = connection.user.id if connection.user else None
+    caller_refresh_token_id = connection.refresh_token_id
 
     @callback
     def _push_update() -> None:
-        connection.send_message(
-            websocket_api.event_message(msg_id, manager.get_state_for_user(user_id))
+        signed_state = async_sign_state_images(
+            hass,
+            manager.get_state_for_user(user_id),
+            refresh_token_id=caller_refresh_token_id,
         )
+        connection.send_message(websocket_api.event_message(msg_id, signed_state))
 
     connection.subscriptions[msg_id] = manager.async_subscribe(_push_update)
     connection.send_result(msg_id)
@@ -142,7 +152,12 @@ async def ws_mutate(
         )
         return
 
-    connection.send_result(msg["id"], {"state": state, "meta": meta})
+    signed_state = async_sign_state_images(
+        hass,
+        state,
+        refresh_token_id=connection.refresh_token_id,
+    )
+    connection.send_result(msg["id"], {"state": signed_state, "meta": meta})
 
 
 @websocket_api.websocket_command(

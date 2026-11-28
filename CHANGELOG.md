@@ -4,6 +4,15 @@ All notable changes to **Aisle Flow** (`aisle-flow` / `custom_components/aisle_f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.5] - 2026-11-28
+
+### Security
+- Secured item photo serving (`GET /api/aisle_flow/image/{filename}`) with `requires_auth = True`, `Cache-Control: private, max-age=300`, and short-lived per-caller signed URLs (`homeassistant.components.http.auth.async_sign_path`), stripping ephemeral `?authSig=` tokens on disk/cache writes and refreshing signed URLs automatically on expiry, tab focus, or `<img>` load error.
+
+### Changed
+- Migrated live **Settings Gear** per-card framing overrides (`title`, `show_header`, `height_mode`, `card_height`, `compact_density`, plus `<aisle-flow-history>` chart defaults) into integration-owned `<config>/.storage/aisle_flow` (`schema_version: 5` `card_settings` with `config_rev` / `base_config` precedence and `localStorage` fallback), eliminating all `lovelace/config` and `lovelace/config/save` dashboard calls from frontend bundles.
+- Scoped `.github/workflows/validate.yml` `push` trigger to `branches: [main]` with workflow concurrency groups so pushing `v*.*.*` release tags does not trigger duplicate validation runs.
+
 ## [2.0.4] - 2026-11-28
 
 ### Fixed
