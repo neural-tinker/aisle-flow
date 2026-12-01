@@ -1,6 +1,6 @@
 # Aisle Flow
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Pending%20Approval%20(Custom%20Repo)-f59e0b.svg?style=flat-square)](https://www.hacs.xyz/)
+[![HACS Default](https://img.shields.io/badge/HACS-Integration-41BDF5.svg?style=flat-square)](https://www.hacs.xyz/)
 [![Zero Helpers](https://img.shields.io/badge/Home%20Assistant-Zero%20Helpers-18BCF2.svg?style=flat-square)](https://www.home-assistant.io/)
 [![Version](https://img.shields.io/badge/version-v2.0.5-10b981.svg?style=flat-square)](./CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
@@ -59,22 +59,19 @@ Edge-to-edge full-viewport layout (`type: panel` / Google Cast) showing per-aisl
 
 ## Installation
 
-### Option 1: Manual Installation
-
-1. Copy `custom_components/aisle_flow/` from the [latest release](https://github.com/neural-tinker/aisle-flow/releases/latest) into `<config>/custom_components/aisle_flow/`.
-2. **Restart Home Assistant**.
-3. Complete the **Important — Add the Integration** step below.
-
-### Option 2: HACS / Home Assistant Marketplace — Custom Repository *(Pending Default Catalog Approval)*
-
-> **Note:** Built-in catalog search in HACS / Home Assistant Marketplace is currently **pending [`hacs/default`](https://github.com/hacs/default) review**. Until merged into the default catalog, add this repository as a Custom Repository:
+### Option 1: HACS / Home Assistant Marketplace (Recommended)
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=neural-tinker&repository=aisle-flow&category=integration)
 
 1. Open **HACS** (or **Settings → Marketplace** on Home Assistant `2026.11+`).
-2. Open **⋮ (top right) → Custom repositories**, paste `https://github.com/neural-tinker/aisle-flow`, select category **Integration**, and click **Add**.
-3. Select **Aisle Flow**, click **Download**, and **restart Home Assistant**.
-4. Complete the **Important — Add the Integration** step below.
+2. Search for **Aisle Flow**, click **Download**, and **restart Home Assistant**.
+3. Complete the **Important — Add the Integration** step below.
+
+### Option 2: Manual Installation
+
+1. Copy `custom_components/aisle_flow/` from the [latest release](https://github.com/neural-tinker/aisle-flow/releases/latest) into `<config>/custom_components/aisle_flow/`.
+2. **Restart Home Assistant**.
+3. Complete the **Important — Add the Integration** step below.
 
 #### <span style="color: #dc2626;">🔴 Important — Required Final Step: Add the Integration!</span>
 
