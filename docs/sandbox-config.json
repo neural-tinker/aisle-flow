@@ -109,8 +109,8 @@
         "id": "store_trader_joes",
         "name": "Trader Joe's",
         "icon": "mdi:shopping-outline",
-        "owner_id": "1e7fc3d431cc406dac530fb490346f7f",
-        "owner_name": "HACS Reviewer",
+        "owner_id": "sbx_user_admin_01",
+        "owner_name": "Alex (Admin)",
         "shared_user_ids": [],
         "visible_aisles": [
           {
@@ -227,8 +227,8 @@
         "id": "store_costco",
         "name": "Costco Wholesale",
         "icon": "mdi:cart-outline",
-        "owner_id": "1e7fc3d431cc406dac530fb490346f7f",
-        "owner_name": "HACS Reviewer",
+        "owner_id": "sbx_user_admin_01",
+        "owner_name": "Alex (Admin)",
         "shared_user_ids": [],
         "visible_aisles": [
           {
@@ -327,8 +327,8 @@
         "id": "store_farmers_mkt",
         "name": "Farmers Market",
         "icon": "mdi:sprout-outline",
-        "owner_id": "1e7fc3d431cc406dac530fb490346f7f",
-        "owner_name": "HACS Reviewer",
+        "owner_id": "sbx_user_admin_01",
+        "owner_name": "Alex (Admin)",
         "shared_user_ids": [],
         "visible_aisles": [
           {
@@ -433,8 +433,8 @@
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "3",
-            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
-            "user_name": "HACS Reviewer"
+            "user_id": "sbx_user_admin_01",
+            "user_name": "Alex (Admin)"
           },
           {
             "checkout_id": "seed_chk_2",
@@ -442,8 +442,8 @@
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "3",
-            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
-            "user_name": "HACS Reviewer"
+            "user_id": "sbx_user_admin_01",
+            "user_name": "Alex (Admin)"
           },
           {
             "checkout_id": "seed_chk_3",
@@ -451,8 +451,8 @@
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "3",
-            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
-            "user_name": "HACS Reviewer"
+            "user_id": "sbx_user_admin_01",
+            "user_name": "Alex (Admin)"
           }
         ]
       },
@@ -473,8 +473,8 @@
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "2",
-            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
-            "user_name": "HACS Reviewer"
+            "user_id": "sbx_user_admin_01",
+            "user_name": "Alex (Admin)"
           },
           {
             "checkout_id": "seed_chk_5",
@@ -482,8 +482,8 @@
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "2",
-            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
-            "user_name": "HACS Reviewer"
+            "user_id": "sbx_user_admin_01",
+            "user_name": "Alex (Admin)"
           }
         ]
       },
@@ -504,8 +504,8 @@
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "1",
-            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
-            "user_name": "HACS Reviewer"
+            "user_id": "sbx_user_admin_01",
+            "user_name": "Alex (Admin)"
           },
           {
             "checkout_id": "seed_chk_7",
@@ -513,8 +513,8 @@
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "1",
-            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
-            "user_name": "HACS Reviewer"
+            "user_id": "sbx_user_admin_01",
+            "user_name": "Alex (Admin)"
           }
         ]
       },
@@ -535,8 +535,8 @@
             "store_id": "store_costco",
             "store_name": "Costco Wholesale",
             "quantity": "1",
-            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
-            "user_name": "HACS Reviewer"
+            "user_id": "sbx_user_admin_01",
+            "user_name": "Alex (Admin)"
           }
         ]
       },
@@ -557,8 +557,8 @@
             "store_id": "store_costco",
             "store_name": "Costco Wholesale",
             "quantity": "2",
-            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
-            "user_name": "HACS Reviewer"
+            "user_id": "sbx_user_admin_01",
+            "user_name": "Alex (Admin)"
           },
           {
             "checkout_id": "seed_chk_10",
@@ -566,8 +566,8 @@
             "store_id": "store_costco",
             "store_name": "Costco Wholesale",
             "quantity": "2",
-            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
-            "user_name": "HACS Reviewer"
+            "user_id": "sbx_user_admin_01",
+            "user_name": "Alex (Admin)"
           }
         ]
       },
@@ -588,8 +588,8 @@
             "store_id": "store_costco",
             "store_name": "Costco Wholesale",
             "quantity": "1.5 lb",
-            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
-            "user_name": "HACS Reviewer"
+            "user_id": "sbx_user_admin_01",
+            "user_name": "Alex (Admin)"
           }
         ]
       }

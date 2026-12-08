@@ -314,16 +314,43 @@ class FakePythonIntegrationBackend {
     this.state = this._loadOrSeedState();
   }
 
+  _normalizeSeedUserIds(node) {
+    const knownUserIds = new Set(Object.values(USERS).map((u) => u.id));
+    const remap = (val) => {
+      if (!val || typeof val !== "object") return val;
+      if (Array.isArray(val)) {
+        for (const item of val) remap(item);
+        return val;
+      }
+      if (typeof val.owner_id === "string" && val.owner_id && !knownUserIds.has(val.owner_id)) {
+        val.owner_id = USERS.admin.id;
+        if ("owner_name" in val) val.owner_name = USERS.admin.name;
+      }
+      if (typeof val.user_id === "string" && val.user_id && !knownUserIds.has(val.user_id)) {
+        val.user_id = USERS.admin.id;
+        if ("user_name" in val) val.user_name = USERS.admin.name;
+      }
+      if (Array.isArray(val.shared_user_ids)) {
+        val.shared_user_ids = val.shared_user_ids.filter((id) => knownUserIds.has(id));
+      }
+      for (const child of Object.values(val)) {
+        if (child && typeof child === "object") remap(child);
+      }
+      return val;
+    };
+    return remap(node);
+  }
+
   _buildDefaultIntegrationSeed() {
     const seeded = deepClone(this.config.initial_integration_state || null);
     if (seeded && typeof seeded === "object") {
-      return {
+      const normalized = this._normalizeSeedUserIds({
+        ...seeded,
         revision: Number(seeded.revision || 1),
         global_settings: { admin_control_only: false, ...(seeded.global_settings || {}) },
         card_settings: { ...(seeded.card_settings || {}) },
-        records: { ...(seeded.records || {}) },
-        ...seeded,
-      };
+      });
+      return normalized;
     }
     return {
       revision: 1,
@@ -351,7 +378,9 @@ class FakePythonIntegrationBackend {
       const raw = window.sessionStorage.getItem(this.storageSessionKey);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object") return parsed;
+        if (parsed && typeof parsed === "object") {
+          return this._normalizeSeedUserIds(parsed);
+        }
       }
     } catch (_) {}
     return this._buildDefaultIntegrationSeed();
@@ -412,8 +441,21 @@ class FakePythonIntegrationBackend {
     return out;
   }
 
-  getStateForUser(_user) {
-    return this._signMediaInSnapshot(this.state);
+  _userCanAccessEntry(user, entry) {
+    if (!entry || typeof entry !== "object") return true;
+    if (!entry.owner_id) return true;
+    const uid = user?.id || "";
+    if (!uid) return true;
+    if (entry.owner_id === uid) return true;
+    return Array.isArray(entry.shared_user_ids) && entry.shared_user_ids.includes(uid);
+  }
+
+  getStateForUser(user) {
+    const snapshot = this._signMediaInSnapshot(this.state);
+    if (user?.id && Array.isArray(snapshot.lists)) {
+      snapshot.lists = snapshot.lists.filter((entry) => this._userCanAccessEntry(user, entry));
+    }
+    return snapshot;
   }
 
   subscribe(userGetter, callback) {
@@ -455,26 +497,152 @@ class FakePythonIntegrationBackend {
   }
 
   _findPrimaryCollectionKey(payload = {}) {
-    const excluded = new Set(["global_settings", "card_settings", "processed_ops", "schema_version", "revision"]);
-    for (const hint of ["list_id", "collection", "group_id"]) {
-      if (hint === "collection" && typeof payload.collection === "string" && this.state[payload.collection]) {
-        return payload.collection;
-      }
+    const excluded = new Set([
+      "global_settings",
+      "card_settings",
+      "processed_ops",
+      "schema_version",
+      "revision",
+      "updated_at",
+      "history",
+    ]);
+    if (typeof payload.collection === "string" && this.state[payload.collection]) {
+      return payload.collection;
+    }
+    if ((payload.store_id || payload.storeId || payload.list_id || payload.listId) && this.state.lists) {
+      return "lists";
+    }
+    // Prefer arrays (e.g. lists, items, tasks) over empty fallback objects
+    for (const [k, v] of Object.entries(this.state)) {
+      if (excluded.has(k)) continue;
+      if (Array.isArray(v)) return k;
     }
     for (const [k, v] of Object.entries(this.state)) {
       if (excluded.has(k)) continue;
-      if (Array.isArray(v) || (v && typeof v === "object")) {
-        return k;
-      }
+      if (v && typeof v === "object" && Object.keys(v).length > 0) return k;
+    }
+    for (const [k, v] of Object.entries(this.state)) {
+      if (excluded.has(k)) continue;
+      if (v && typeof v === "object") return k;
     }
     this.state.records = this.state.records || {};
     return "records";
   }
 
-  mutate(user, action, payload = {}, opId = null) {
-    const isAdmin = Boolean(user?.is_admin);
-    const adminLocked = Boolean(this.state?.global_settings?.admin_control_only);
+  _cloneDefaultAislesFromSiblings() {
+    if (Array.isArray(this.state.lists)) {
+      for (const existing of this.state.lists) {
+        if (Array.isArray(existing?.visible_aisles) && existing.visible_aisles.length > 0) {
+          const defaults = existing.visible_aisles.filter((a) => a && a.is_default !== false);
+          if (defaults.length > 0) return deepClone(defaults);
+          return deepClone(existing.visible_aisles);
+        }
+      }
+    }
+    return [
+      { id: "produce", name: "Produce", is_default: true },
+      { id: "bakery", name: "Bakery", is_default: true },
+      { id: "meat-seafood", name: "Meat & Seafood", is_default: true },
+      { id: "deli", name: "Deli", is_default: true },
+      { id: "dairy-eggs", name: "Dairy & Eggs", is_default: true },
+      { id: "frozen", name: "Frozen", is_default: true },
+      { id: "pantry", name: "Pantry", is_default: true },
+      { id: "beverages", name: "Beverages", is_default: true },
+      { id: "snacks", name: "Snacks", is_default: true },
+      { id: "household", name: "Household", is_default: true },
+      { id: "personal-care", name: "Personal Care", is_default: true },
+      { id: "uncategorized", name: "Uncategorized", is_default: true },
+    ];
+  }
 
+  _upsertHistoryEntry(storeObj, item, nowTs) {
+    if (!Array.isArray(this.state.history)) return null;
+    const cleanName = String(item?.name || "").trim();
+    if (!cleanName) return null;
+    const key = cleanName.toLowerCase().replace(/\s+/g, " ");
+    let entry = this.state.history.find((h) => h && h.key === key);
+    if (!entry) {
+      entry = {
+        key,
+        name: cleanName,
+        default_aisle_id: item.aisle_id || "uncategorized",
+        store_aisle_overrides: {},
+        last_description: String(item.description || ""),
+        last_quantity: String(item.quantity || "1"),
+        image: item.image ? deepClone(item.image) : null,
+        last_used: nowTs,
+        last_purchased: null,
+        purchases: [],
+      };
+      this.state.history.push(entry);
+    } else {
+      entry.name = cleanName;
+      if (item.aisle_id) {
+        entry.default_aisle_id = item.aisle_id;
+        if (storeObj?.id) {
+          entry.store_aisle_overrides = entry.store_aisle_overrides || {};
+          entry.store_aisle_overrides[storeObj.id] = item.aisle_id;
+        }
+      }
+      if (item.description !== undefined) entry.last_description = String(item.description || "");
+      if (item.quantity !== undefined) entry.last_quantity = String(item.quantity || "1");
+      if (item.image !== undefined) entry.image = item.image ? deepClone(item.image) : null;
+      entry.last_used = nowTs;
+    }
+    return entry;
+  }
+
+  _checkMutationPermission(user, lowerAct, payload) {
+    const isAdmin = Boolean(user?.is_admin);
+    if (isAdmin) return;
+    const gs = this.state?.global_settings || {};
+    const adminLocked = Boolean(gs.admin_control_only);
+    const hasGranularLocks =
+      "admin_lock_card_settings" in gs ||
+      "admin_lock_global_history" in gs ||
+      "admin_lock_inlist_history" in gs ||
+      "admin_lock_list_creation" in gs;
+
+    const throwUnauth = (msg = "You do not have permission for this action.") => {
+      const err = new Error(msg);
+      err.code = "unauthorized";
+      throw err;
+    };
+
+    if (lowerAct === "update_global_settings" || lowerAct === "set_admin_lock") {
+      throwUnauth();
+    }
+    if (!adminLocked) return;
+
+    if (lowerAct === "update_card_settings") {
+      if (!hasGranularLocks || gs.admin_lock_card_settings !== false) {
+        throwUnauth("Card settings are locked to Home Assistant Administrators.");
+      }
+      return;
+    }
+    if (
+      lowerAct === "create_store" ||
+      lowerAct === "create_list" ||
+      lowerAct === "add_store" ||
+      lowerAct === "add_list"
+    ) {
+      if (gs.admin_lock_list_creation === true) {
+        throwUnauth("Creating new lists is locked to Home Assistant Administrators.");
+      }
+      return;
+    }
+    if (lowerAct === "update_history" || lowerAct === "delete_history") {
+      const isInList = String(payload?.source || "") === "inlist";
+      if (isInList && gs.admin_lock_inlist_history === true) {
+        throwUnauth("Deleting lookup history is locked to Home Assistant Administrators.");
+      }
+      if (!isInList && gs.admin_lock_global_history !== false) {
+        throwUnauth("Managing household history is locked to Home Assistant Administrators.");
+      }
+    }
+  }
+
+  mutate(user, action, payload = {}, opId = null) {
     if (opId && this.processedOps.includes(opId)) {
       return {
         state: this.getStateForUser(user),
@@ -484,21 +652,15 @@ class FakePythonIntegrationBackend {
 
     const act = String(action || "").trim();
     const lowerAct = act.toLowerCase();
+    this._checkMutationPermission(user, lowerAct, payload);
+
+    let extraMeta = {};
 
     if (lowerAct === "update_global_settings" || lowerAct === "set_admin_lock") {
-      if (!isAdmin) {
-        const err = new Error("You do not have permission for this action.");
-        err.code = "unauthorized";
-        throw err;
-      }
       this.state.global_settings = {
         ...(this.state.global_settings || {}),
         ...deepClone(payload),
       };
-    } else if (adminLocked && !isAdmin) {
-      const err = new Error("Admin Control Lock is enabled.");
-      err.code = "unauthorized";
-      throw err;
     } else if (lowerAct === "update_card_settings") {
       const cardType = String(payload.card_type || this.slug || "card");
       const cardId = String(payload.card_id || "default");
@@ -521,10 +683,11 @@ class FakePythonIntegrationBackend {
         delete this.state.records[id];
       }
     } else {
-      this._applyGenericDomainAction(user, lowerAct, payload);
+      extraMeta = this._applyGenericDomainAction(user, lowerAct, payload) || {};
     }
 
     this.state.revision = Number(this.state.revision || 1) + 1;
+    this.state.updated_at = Date.now();
     if (opId) {
       this.processedOps.push(opId);
       if (this.processedOps.length > 256) this.processedOps.shift();
@@ -532,43 +695,277 @@ class FakePythonIntegrationBackend {
     this._persist();
     const snapshot = this.getStateForUser(user);
     this._notifySubscribers();
-    return { state: snapshot, meta: { revision: this.state.revision } };
+    return { state: snapshot, meta: { revision: this.state.revision, ...extraMeta } };
   }
 
   _applyGenericDomainAction(user, lowerAct, payload) {
-    // Intelligent generic reducer for custom integration domain collections (lists, items, tasks, records, etc.)
+    // Intelligent generic reducer for custom integration domain collections (lists, stores, items, aisles, history, records)
+    const nowTs = Date.now();
     const listContainer = this.state.lists;
-    const targetListId = payload.list_id || payload.listId;
+    let targetListId = payload.store_id || payload.storeId || payload.list_id || payload.listId;
 
+    // Support service-style `store` (name or id) lookup when `store_id` is omitted (e.g. `aisle_flow.add_item`)
+    if (!targetListId && payload.store && Array.isArray(listContainer)) {
+      const needle = String(payload.store).trim().toLowerCase();
+      const matched = listContainer.find(
+        (l) => l && (String(l.id || "").toLowerCase() === needle || String(l.name || "").toLowerCase().includes(needle))
+      );
+      if (matched) targetListId = matched.id;
+    }
+
+    // 1. Create list / store
+    if (
+      lowerAct === "create_store" ||
+      lowerAct === "add_store" ||
+      lowerAct === "create_list" ||
+      lowerAct === "add_list" ||
+      lowerAct.includes("create_list") ||
+      lowerAct.includes("add_list") ||
+      lowerAct.includes("create_store") ||
+      lowerAct.includes("add_store")
+    ) {
+      const id = String(payload.id || payload.store_id || payload.list_id || `list_${nowTs.toString(36)}`);
+      const newList = {
+        id,
+        name: String(payload.name || payload.title || "New List").trim() || "New List",
+        icon: String(payload.icon || "mdi:cart-outline").trim() || "mdi:cart-outline",
+        owner_id: user?.id || USERS.admin.id,
+        owner_name: user?.name || USERS.admin.name,
+        shared_user_ids: Array.isArray(payload.shared_user_ids) ? deepClone(payload.shared_user_ids) : [],
+        visible_aisles: Array.isArray(payload.visible_aisles)
+          ? deepClone(payload.visible_aisles)
+          : this._cloneDefaultAislesFromSiblings(),
+        hidden_aisles: Array.isArray(payload.hidden_aisles) ? deepClone(payload.hidden_aisles) : [],
+        items: Array.isArray(payload.items) ? deepClone(payload.items) : [],
+      };
+      if (Array.isArray(this.state.lists)) {
+        const existingIdx = this.state.lists.findIndex((l) => l && l.id === id);
+        if (existingIdx >= 0) {
+          this.state.lists[existingIdx] = { ...this.state.lists[existingIdx], ...newList };
+        } else {
+          this.state.lists.push(newList);
+        }
+      } else {
+        this.state.lists = this.state.lists || [];
+        if (Array.isArray(this.state.lists)) {
+          this.state.lists.push(newList);
+        } else {
+          this.state.lists[id] = newList;
+        }
+      }
+      return { store_id: id, list_id: id };
+    }
+
+    // 2. Global history mutations
+    if (lowerAct === "delete_history" && Array.isArray(this.state.history)) {
+      const key = String(payload.key || "").trim().toLowerCase();
+      if (key) {
+        this.state.history = this.state.history.filter((h) => h && h.key !== key);
+      }
+      return {};
+    }
+    if (lowerAct === "update_history" && Array.isArray(this.state.history)) {
+      const key = String(payload.key || "").trim().toLowerCase();
+      const entry = this.state.history.find((h) => h && h.key === key);
+      if (entry) {
+        if (payload.name !== undefined) {
+          entry.name = String(payload.name).trim() || entry.name;
+          entry.key = entry.name.toLowerCase().replace(/\s+/g, " ");
+        }
+        if (payload.default_aisle_id !== undefined) entry.default_aisle_id = String(payload.default_aisle_id);
+        if (payload.last_description !== undefined) entry.last_description = String(payload.last_description);
+        if (payload.last_quantity !== undefined) entry.last_quantity = String(payload.last_quantity);
+        if (payload.image !== undefined) entry.image = payload.image ? deepClone(payload.image) : null;
+      }
+      return {};
+    }
+
+    // 3. Targeted list / store mutations
     if (listContainer && targetListId) {
       const listObj = Array.isArray(listContainer)
         ? listContainer.find((l) => l && l.id === targetListId)
         : listContainer[targetListId];
-      if (listObj && Array.isArray(listObj.items)) {
-        const itemId = payload.item_id || payload.itemId || payload.id;
-        if (lowerAct.includes("checkout") || lowerAct.includes("clear_checked") || lowerAct.includes("complete_checked")) {
-          const checked = listObj.items.filter((it) => it.checked || it.completed);
-          this._lastCheckoutBackup = { listObj, items: deepClone(checked) };
-          listObj.items = listObj.items.filter((it) => !(it.checked || it.completed));
-          return;
-        }
-        if (lowerAct.includes("undo") && this._lastCheckoutBackup?.listObj === listObj) {
-          listObj.items.push(...deepClone(this._lastCheckoutBackup.items || []));
-          this._lastCheckoutBackup = null;
-          return;
-        }
-        if (lowerAct.includes("delete_list") || lowerAct.includes("remove_list")) {
+
+      if (listObj) {
+        listObj.items = Array.isArray(listObj.items) ? listObj.items : [];
+
+        if (
+          lowerAct === "delete_store" ||
+          lowerAct === "remove_store" ||
+          lowerAct.includes("delete_list") ||
+          lowerAct.includes("remove_list")
+        ) {
           if (Array.isArray(listContainer)) {
             const idx = listContainer.indexOf(listObj);
             if (idx >= 0) listContainer.splice(idx, 1);
           } else {
             delete listContainer[targetListId];
           }
-          return;
+          return {};
         }
+
+        if (lowerAct === "update_store_meta" || lowerAct === "rename_store" || lowerAct === "rename_list") {
+          if (payload.name !== undefined) listObj.name = String(payload.name).trim() || listObj.name;
+          if (payload.icon !== undefined) listObj.icon = String(payload.icon).trim() || listObj.icon;
+          return {};
+        }
+
+        if (lowerAct === "set_store_sharing" || lowerAct === "share_list") {
+          listObj.shared_user_ids = Array.isArray(listObj.shared_user_ids) ? listObj.shared_user_ids : [];
+          if (Array.isArray(payload.shared_user_ids)) {
+            listObj.shared_user_ids = Array.from(new Set(payload.shared_user_ids.map(String).filter(Boolean)));
+          } else if (payload.target_user_id) {
+            const targetUid = String(payload.target_user_id);
+            if (payload.shared) {
+              if (!listObj.shared_user_ids.includes(targetUid)) listObj.shared_user_ids.push(targetUid);
+            } else {
+              listObj.shared_user_ids = listObj.shared_user_ids.filter((id) => id !== targetUid);
+            }
+          }
+          return {};
+        }
+
+        if (lowerAct === "leave_store" || lowerAct === "leave_list") {
+          if (Array.isArray(listObj.shared_user_ids) && user?.id) {
+            listObj.shared_user_ids = listObj.shared_user_ids.filter((id) => id !== user.id);
+          }
+          return {};
+        }
+
+        // Aisle management actions
+        if (lowerAct === "add_aisle") {
+          listObj.visible_aisles = Array.isArray(listObj.visible_aisles) ? listObj.visible_aisles : [];
+          const newAisle = {
+            id: String(payload.aisle_id || payload.id || `aisle_${nowTs.toString(36)}`),
+            name: String(payload.name || "Custom Aisle").trim() || "Custom Aisle",
+            is_default: false,
+          };
+          const uncatIdx = listObj.visible_aisles.findIndex((a) => a && a.id === "uncategorized");
+          if (uncatIdx >= 0) {
+            listObj.visible_aisles.splice(uncatIdx, 0, newAisle);
+          } else {
+            listObj.visible_aisles.push(newAisle);
+          }
+          return {};
+        }
+        if (lowerAct === "rename_aisle") {
+          const aid = String(payload.aisle_id || payload.id || "");
+          const target = [...(listObj.visible_aisles || []), ...(listObj.hidden_aisles || [])].find(
+            (a) => a && a.id === aid
+          );
+          if (target && payload.name) target.name = String(payload.name).trim() || target.name;
+          return {};
+        }
+        if (lowerAct === "reorder_aisles" && Array.isArray(payload.order) && Array.isArray(listObj.visible_aisles)) {
+          const byId = new Map(listObj.visible_aisles.map((a) => [a.id, a]));
+          const reordered = [];
+          for (const aid of payload.order) {
+            if (byId.has(aid)) {
+              reordered.push(byId.get(aid));
+              byId.delete(aid);
+            }
+          }
+          for (const rest of byId.values()) reordered.push(rest);
+          listObj.visible_aisles = reordered;
+          return {};
+        }
+        if (lowerAct === "hide_aisle" && Array.isArray(listObj.visible_aisles)) {
+          const aid = String(payload.aisle_id || "");
+          const idx = listObj.visible_aisles.findIndex((a) => a && a.id === aid);
+          if (idx >= 0) {
+            const [aisle] = listObj.visible_aisles.splice(idx, 1);
+            listObj.hidden_aisles = Array.isArray(listObj.hidden_aisles) ? listObj.hidden_aisles : [];
+            listObj.hidden_aisles.push(aisle);
+            for (const it of listObj.items) {
+              if (it.aisle_id === aid) it.aisle_id = "uncategorized";
+            }
+          }
+          return {};
+        }
+        if (lowerAct === "restore_aisle" && Array.isArray(listObj.hidden_aisles)) {
+          const aid = String(payload.aisle_id || "");
+          const idx = listObj.hidden_aisles.findIndex((a) => a && a.id === aid);
+          if (idx >= 0) {
+            const [aisle] = listObj.hidden_aisles.splice(idx, 1);
+            listObj.visible_aisles = Array.isArray(listObj.visible_aisles) ? listObj.visible_aisles : [];
+            const uncatIdx = listObj.visible_aisles.findIndex((a) => a && a.id === "uncategorized");
+            if (uncatIdx >= 0) listObj.visible_aisles.splice(uncatIdx, 0, aisle);
+            else listObj.visible_aisles.push(aisle);
+          }
+          return {};
+        }
+        if (lowerAct === "delete_aisle" && Array.isArray(listObj.hidden_aisles)) {
+          const aid = String(payload.aisle_id || "");
+          listObj.hidden_aisles = listObj.hidden_aisles.filter((a) => a && a.id !== aid);
+          for (const it of listObj.items) {
+            if (it.aisle_id === aid) it.aisle_id = "uncategorized";
+          }
+          return {};
+        }
+
+        // Checkout & Undo
+        if (lowerAct.includes("checkout") && !lowerAct.includes("undo")) {
+          const requestedIds = Array.isArray(payload.item_ids) ? new Set(payload.item_ids) : null;
+          const checked = listObj.items.filter((it) =>
+            requestedIds ? requestedIds.has(it.id) : Boolean(it.checked || it.completed)
+          );
+          const checkoutId = String(payload.checkout_id || `chk_${nowTs.toString(36)}`);
+          const purchasedAt = Number(payload.purchased_at) || nowTs;
+          this._lastCheckoutBackup = { listId: listObj.id, checkoutId, items: deepClone(checked) };
+          const checkedSet = new Set(checked.map((it) => it.id));
+          listObj.items = listObj.items.filter((it) => !checkedSet.has(it.id));
+
+          for (const it of checked) {
+            const hist = this._upsertHistoryEntry(listObj, it, purchasedAt);
+            if (hist) {
+              hist.purchases = Array.isArray(hist.purchases) ? hist.purchases : [];
+              hist.purchases.push({
+                checkout_id: checkoutId,
+                ts: purchasedAt,
+                store_id: listObj.id,
+                store_name: listObj.name,
+                quantity: String(it.quantity || "1"),
+                user_id: user?.id || USERS.admin.id,
+                user_name: user?.name || USERS.admin.name,
+              });
+              hist.last_purchased = purchasedAt;
+            }
+          }
+          return { checkout_id: checkoutId, checked_out_count: checked.length };
+        }
+
+        if (lowerAct.includes("undo")) {
+          const restoreItems = Array.isArray(payload.items)
+            ? deepClone(payload.items)
+            : this._lastCheckoutBackup?.listId === listObj.id
+              ? deepClone(this._lastCheckoutBackup.items || [])
+              : [];
+          const existingIds = new Set(listObj.items.map((it) => it.id));
+          for (const it of restoreItems) {
+            if (it && !existingIds.has(it.id)) {
+              listObj.items.push(it);
+            }
+          }
+          const undoChkId = String(payload.checkout_id || this._lastCheckoutBackup?.checkoutId || "").trim();
+          if (undoChkId && Array.isArray(this.state.history)) {
+            for (const hist of this.state.history) {
+              if (!Array.isArray(hist?.purchases)) continue;
+              const nextP = hist.purchases.filter((p) => p && p.checkout_id !== undoChkId);
+              if (nextP.length !== hist.purchases.length) {
+                hist.purchases = nextP;
+                hist.last_purchased = nextP.length > 0 ? nextP[nextP.length - 1].ts : null;
+              }
+            }
+          }
+          this._lastCheckoutBackup = null;
+          return {};
+        }
+
+        // Item actions
+        const itemId = payload.item_id || payload.itemId || payload.id;
         if ((lowerAct.includes("delete") || lowerAct.includes("remove")) && itemId) {
           listObj.items = listObj.items.filter((it) => it.id !== itemId);
-          return;
+          return {};
         }
         if ((lowerAct.includes("toggle") || lowerAct.includes("check")) && itemId) {
           const item = listObj.items.find((it) => it.id === itemId);
@@ -577,56 +974,57 @@ class FakePythonIntegrationBackend {
             item.checked = next;
             item.completed = next;
           }
-          return;
+          return {};
         }
-        if ((lowerAct.includes("add") || lowerAct.includes("create") || lowerAct.includes("upsert")) && !lowerAct.includes("list")) {
-          const newId = itemId || `item_${Date.now().toString(36)}`;
-          const existing = listObj.items.find((it) => it.id === newId);
+        if (lowerAct === "add_item" || ((lowerAct.includes("add") || lowerAct.includes("create") || lowerAct.includes("upsert")) && !lowerAct.includes("list") && !lowerAct.includes("store"))) {
+          const itemName = String(payload.name || payload.item || payload.title || payload.text || "New Item").trim();
+          const nameKey = itemName.toLowerCase().replace(/\s+/g, " ");
+          const existing =
+            (itemId && listObj.items.find((it) => it.id === itemId)) ||
+            listObj.items.find((it) => String(it.name || "").trim().toLowerCase().replace(/\s+/g, " ") === nameKey);
           if (existing) {
-            Object.assign(existing, deepClone(payload));
+            existing.checked = false;
+            existing.completed = false;
+            if (payload.quantity !== undefined) existing.quantity = String(payload.quantity);
+            if (payload.description !== undefined) existing.description = String(payload.description);
+            if (payload.aisle_id || payload.aisle) existing.aisle_id = String(payload.aisle_id || payload.aisle);
+            if (payload.image !== undefined) existing.image = payload.image ? deepClone(payload.image) : null;
+            this._upsertHistoryEntry(listObj, existing, nowTs);
           } else {
-            listObj.items.push({
-              id: newId,
-              name: payload.name || payload.title || payload.text || "New Item",
-              quantity: payload.quantity ?? 1,
+            const newItem = {
+              id: String(itemId || `item_${nowTs.toString(36)}`),
+              name: itemName,
+              description: String(payload.description || ""),
+              quantity: String(payload.quantity ?? "1").trim() || "1",
+              aisle_id: String(payload.aisle_id || payload.aisle || payload.dictionary_aisle_id || "uncategorized"),
+              image: payload.image ? deepClone(payload.image) : null,
               checked: false,
-              ...deepClone(payload),
-            });
+            };
+            listObj.items.push(newItem);
+            this._upsertHistoryEntry(listObj, newItem, nowTs);
           }
-          return;
+          return {};
         }
         if (itemId) {
           const item = listObj.items.find((it) => it.id === itemId);
           if (item) {
-            Object.assign(item, deepClone(payload));
-            return;
+            if (payload.name !== undefined) item.name = String(payload.name).trim() || item.name;
+            if (payload.description !== undefined) item.description = String(payload.description);
+            if (payload.quantity !== undefined) item.quantity = String(payload.quantity);
+            if (payload.aisle_id !== undefined) item.aisle_id = String(payload.aisle_id);
+            if (payload.image !== undefined) item.image = payload.image ? deepClone(payload.image) : null;
+            if (payload.checked !== undefined) item.checked = Boolean(payload.checked);
+            this._upsertHistoryEntry(listObj, item, nowTs);
+            return {};
           }
         }
       }
     }
 
-    if (lowerAct.includes("create_list") || lowerAct.includes("add_list")) {
-      const id = String(payload.id || `list_${Date.now().toString(36)}`);
-      const newList = {
-        id,
-        name: payload.name || payload.title || "New List",
-        owner_id: user?.id || USERS.admin.id,
-        shared_user_ids: payload.shared_user_ids || [USERS.member.id],
-        items: [],
-        ...deepClone(payload),
-      };
-      if (Array.isArray(this.state.lists)) {
-        this.state.lists.push(newList);
-      } else {
-        this.state.lists = this.state.lists || {};
-        this.state.lists[id] = newList;
-      }
-      return;
-    }
-
+    // 4. Generic fallback for any other custom integration collection
     const colKey = this._findPrimaryCollectionKey(payload);
     const col = this.state[colKey];
-    const recId = String(payload.id || payload.item_id || payload.record_id || `id_${Date.now().toString(36)}`);
+    const recId = String(payload.id || payload.item_id || payload.record_id || `id_${nowTs.toString(36)}`);
 
     if (Array.isArray(col)) {
       const idx = col.findIndex((entry) => entry && entry.id === recId);
@@ -649,6 +1047,7 @@ class FakePythonIntegrationBackend {
         col[recId] = { ...(col[recId] || {}), id: recId, ...deepClone(payload) };
       }
     }
+    return {};
   }
 }
 
@@ -823,7 +1222,8 @@ async function bootstrapSandbox() {
 
   async function handleWsCommand(msg) {
     const wsType = String(msg?.type || "");
-    pushLog("WS", wsType);
+    const actionSuffix = wsType === `${domain}/mutate` && msg?.action ? ` (${msg.action})` : "";
+    pushLog("WS", `${wsType}${actionSuffix}`);
 
     if (wsType === "frontend/get_user_data") {
       const key = `forge_sbx_ud_${getActiveUser().id}_${msg.key || "default"}`;
@@ -882,9 +1282,15 @@ async function bootstrapSandbox() {
         ];
       }
       if (wsType === `${domain}/mutate`) {
-        const res = pyBackend.mutate(getActiveUser(), msg.action, msg.payload || {}, msg.op_id || null);
-        renderBackendInspector();
-        return res;
+        try {
+          const res = pyBackend.mutate(getActiveUser(), msg.action, msg.payload || {}, msg.op_id || null);
+          renderBackendInspector();
+          pushLog("WS OK", `${msg.action || "mutate"} -> rev ${res?.meta?.revision ?? "?"}`);
+          return res;
+        } catch (err) {
+          pushLog("WS ERROR", `${msg.action || "mutate"}: ${err?.message || err}`);
+          throw err;
+        }
       }
       if (wsType.startsWith(`${domain}/`)) {
         return pyBackend.getStateForUser(getActiveUser());
