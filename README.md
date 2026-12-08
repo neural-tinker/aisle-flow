@@ -1,6 +1,7 @@
 # Aisle Flow
 
 [![HACS Default](https://img.shields.io/badge/HACS-Integration-41BDF5.svg?style=flat-square)](https://www.hacs.xyz/)
+[![Live Sandbox](https://img.shields.io/badge/Live%20Sandbox-GitHub%20Pages-0ea5e9.svg?style=flat-square)](https://neural-tinker.github.io/aisle-flow/)
 [![Zero Helpers](https://img.shields.io/badge/Home%20Assistant-Zero%20Helpers-18BCF2.svg?style=flat-square)](https://www.home-assistant.io/)
 [![Version](https://img.shields.io/badge/version-v2.0.5-10b981.svg?style=flat-square)](./CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
@@ -9,17 +10,18 @@ Multi-store shared grocery list card with custom aisles, offline staple lookup, 
 
 ![Aisle Flow Feature Story](https://raw.githubusercontent.com/neural-tinker/aisle-flow/main/dist/aisle-flow-story.gif)
 
-> **Full Live-Action Walkthrough Video:** Watch simulated clicks, live lookup & item edits, atomic Checkout + Undo, the Purchase History graph, and Pink-ify theme transitions in [`aisle-flow-story.mp4`](https://raw.githubusercontent.com/neural-tinker/aisle-flow/main/dist/aisle-flow-story.mp4).
+> **Try It Live in Your Browser (No Install Required):** Open the [**Interactive GitHub Pages Sandbox**](https://neural-tinker.github.io/aisle-flow/) to test **Aisle Flow**, Admin vs. Non-Admin household user roles, simulated Python WebSocket/service calls, Light/Dark themes, and 5 simulated Home Assistant entity domains right in your browser.
+>
+> **Full Live-Action Walkthrough Video:** Watch simulated clicks, live edits, and interactive state transitions in [`aisle-flow-story.mp4`](https://raw.githubusercontent.com/neural-tinker/aisle-flow/main/dist/aisle-flow-story.mp4).
 
 ---
 
 ## Highlights
 
-- **Real-Time Multi-User Sync (Admin & Non-Admin):** Lightweight `aisle_flow` custom integration persists shared data in `<config>/.storage/aisle_flow` so normal non-admin household members sync in real time (`< 50ms` local push) without Administrator privileges or external `input_*` helpers.
-- **Two Bundled Lovelace Cards (`aisle-flow` & `aisle-flow-history`):** Pair fast one-handed multi-store grocery shopping (12 starter aisles + custom aisles, 600+ staple offline dictionary, hybrid quantities, pinch-to-zoom authenticated item photos in `.storage/aisle_flow_media/`, and Checkout + Undo) with an interactive **Purchase History Bar Graph** (`By Item` & `Over Time`, date ranges, Store & Shopper filters).
-- **Automatic Card Registration & Local Brand Icon:** Adding the integration automatically serves and registers both `/aisle_flow_static/aisle-flow.js` and `/aisle_flow_static/aisle-flow-history.js` in Lovelace Dashboard Resources (`lovelace/resources`)—appearing immediately in **Add Card** without manual resource setup—and displays a native brand icon in **Settings -> Devices & Services**.
-- **Native Edit Mode, Live Settings Gear & Per-User Preferences:** Configure from Home Assistant's visual card editor **or** tune live at 60fps from wall tablets and Companion Apps via the corner **Settings Gear** drawer (persisted safely in `.storage/aisle_flow` `card_settings` without rewriting Lovelace dashboards), with per-user **Pink-ify Theme** and **Show Last Purchased Date on List** preferences plus granular HA-Admin **Admin Control Lock** sub-locks.
-- **Automation Service & Clean Uninstall:** Automate grocery additions via `aisle_flow.add_item`, and cleanly uninstall via **Settings -> Devices & Services** (automatically removing both Lovelace Dashboard Resources, `<config>/.storage/aisle_flow`, and `<config>/.storage/aisle_flow_media/`).
+- **Real-Time Multi-User Sync (Admin & Non-Admin):** Lightweight `aisle_flow` custom integration persists shared data in `<config>/.storage/aisle_flow` so normal non-admin household members sync in real time without Administrator privileges or external `input_*` helpers.
+- **Automatic Card Registration & Local Brand Icon:** Adding the integration automatically serves and registers `/aisle_flow_static/aisle-flow.js` in Lovelace Dashboard Resources (`lovelace/resources`)—appearing immediately in **Add Card** without manual resource setup—and displays a native brand icon in **Settings -> Devices & Services**.
+- **Native Edit Mode + Live Settings Gear:** Configure from Home Assistant's visual card editor **or** tune live at 60fps from wall tablets and Companion Apps via the corner **Settings Gear** drawer.
+- **Clean Uninstall:** Deleting **Aisle Flow** in **Settings -> Devices & Services** automatically removes its Lovelace Dashboard Resource, `<config>/.storage/aisle_flow`, and any `<config>/.storage/aisle_flow_media/` uploads.
 
 ---
 
@@ -85,45 +87,17 @@ Edge-to-edge full-viewport layout (`type: panel` / Google Cast) showing per-aisl
 
 ---
 
-## Quick Start & Automation Service
+## Quick Start
 
-Add **Aisle Flow** or **Aisle Flow History** directly from the Home Assistant **Add Card** picker, or use minimal YAML:
+Add **Aisle Flow** directly from the Home Assistant **Add Card** picker, or use minimal YAML:
 
 ```yaml
 type: custom:aisle-flow
 ```
 
-```yaml
-type: custom:aisle-flow-history
-default_range: month
-default_chart_mode: by_item
-```
-
-For dedicated one-handed Companion App shopping, configure a full-screen **Panel View** (`type: panel`):
-
-```yaml
-title: Groceries
-path: groceries
-type: panel
-cards:
-  - type: custom:aisle-flow
-```
-
-Automations, scripts, and Assist voice intents can also add or uncheck items on any store list via `aisle_flow.add_item`:
-
-```yaml
-action: aisle_flow.add_item
-data:
-  store: "Costco"
-  item: "Paper Towels"
-  quantity: "2"
-  description: "12-roll pack"
-  aisle: "Household"
-```
-
 ---
 
-## Configuration Options (`custom:aisle-flow`)
+## Configuration Options
 
 Every card display setting can be adjusted visually in **Edit Mode**, live via the corner **Settings Gear** drawer, or in YAML:
 
@@ -146,26 +120,10 @@ Every card display setting can be adjusted visually in **Edit Mode**, live via t
 
 ---
 
-## Companion History Card Options (`custom:aisle-flow-history`)
-
-| Option | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `card_id` | `string` | Auto-generated | Unique card instance ID used to scope live per-card settings inside `.storage/aisle_flow` & `localStorage` fallback. |
-| `title` | `string` | `"Purchase History"` | Header title displayed at the top of the History card. |
-| `show_header` | `boolean` | `true` | Show or hide the header title text. |
-| `default_range` | `string` | `"month"` | Initial date range preset: `"week"` (`7d`), `"month"` (`30d`), `"quarter"` (`90d`), `"year"` (`365d`), or `"custom"`. |
-| `default_chart_mode` | `string` | `"by_item"` | Initial bar graph layout: `"by_item"` (purchase count per item) or `"over_time"` (bucketed timeline). |
-| `max_bars` | `number` | `15` | Maximum item bars rendered simultaneously in `By Item` mode (`5`–`50`, step `5`). |
-| `height_mode` | `string` | `"auto"` | `"auto"` (full-screen on Panel & Cast), `"fullscreen"`, or `"fixed"`. |
-| `card_height` | `number` | `540` | Fixed card height in pixels (`320`–`900`, step `20`). |
-| `compact_density` | `boolean` | `false` | Reduces vertical row padding in the purchased items list below the graph. |
-
----
-
 ## Troubleshooting
 
-1. **Can't see `Aisle Flow` or `Aisle Flow History` in the "Add Card" picker (or seeing `"Custom element doesn't exist"` )?**
-   - **You likely forgot to add the integration after restarting!** Installing via HACS or copying `<config>/custom_components/aisle_flow/` does **not** activate the cards by itself. Go to **Settings → Devices & Services → + Add Integration**, search for **Aisle Flow**, and click **Submit**. *(Do not manually add `/local/...` dashboard resources—activating the integration serves and registers both `/aisle_flow_static/*.js` bundles automatically.)*
+1. **Can't see `Aisle Flow` in the "Add Card" picker (or seeing `"Custom element doesn't exist: aisle-flow"` )?**
+   - **You likely forgot to add the integration after restarting!** Installing via HACS or copying `<config>/custom_components/aisle_flow/` does **not** activate the card by itself. Go to **Settings → Devices & Services → + Add Integration**, search for **Aisle Flow**, and click **Submit**. *(Do not manually add `/local/...` dashboard resources—activating the integration serves and registers `/aisle_flow_static/aisle-flow.js` automatically.)*
 
 2. **`Aisle Flow` doesn't appear when searching in `Settings → Devices & Services → + Add Integration`?**
    - **Did you do a full Home Assistant restart?** Go to **Developer Tools → YAML → Restart → Restart Home Assistant** (a *Quick Reload* will not discover new `custom_components/`).
@@ -178,21 +136,19 @@ Every card display setting can be adjusted visually in **Edit Mode**, live via t
 4. **Using YAML-mode Lovelace dashboards (`lovelace: mode: yaml`)?**
    - First confirm **Aisle Flow** is added under **Settings → Devices & Services**. The integration calls `add_extra_js_url` automatically for YAML mode, but if your setup requires explicit `resources:` entries in `configuration.yaml`, add:
      ```yaml
-     - url: /aisle_flow_static/aisle-flow.js
-       type: module
-     - url: /aisle_flow_static/aisle-flow-history.js
-       type: module
+     url: /aisle_flow_static/aisle-flow.js
+     type: module
      ```
 
-5. **Removed the files in HACS or `custom_components/` first, and now see a `404` console error for `/aisle_flow_static/*.js`?**
-   - Deleting the integration entry in **Settings → Devices & Services → Aisle Flow → ⋮ → Delete** *before* uninstalling the files automatically removes both Lovelace resources. If you already deleted the files first, open **Settings → Dashboards → ⋮ (top right) → Resources** and delete any leftover `/aisle_flow_static/` entries.
+5. **Removed the files in HACS or `custom_components/` first, and now see a `404` console error for `/aisle_flow_static/aisle-flow.js`?**
+   - Deleting the integration entry in **Settings → Devices & Services → Aisle Flow → ⋮ → Delete** *before* uninstalling the files automatically removes the Lovelace resource. If you already deleted the files first, open **Settings → Dashboards → ⋮ (top right) → Resources** and delete the leftover `/aisle_flow_static/aisle-flow.js` entry.
 
 ---
 
 ## Uninstalling
 
-1. Remove any `custom:aisle-flow` and `custom:aisle-flow-history` cards from your dashboards.
-2. Go to **Settings → Devices & Services → Aisle Flow → ⋮ → Delete** (automatically cleans up both Lovelace Dashboard Resources, `<config>/.storage/aisle_flow`, and `<config>/.storage/aisle_flow_media/`).
+1. Remove any `custom:aisle-flow` cards from your dashboards.
+2. Go to **Settings → Devices & Services → Aisle Flow → ⋮ → Delete** (automatically cleans up the Lovelace Dashboard Resource, `<config>/.storage/aisle_flow`, and `<config>/.storage/aisle_flow_media/`).
 3. Remove **Aisle Flow** in HACS / Marketplace (or delete `<config>/custom_components/aisle_flow/`) and restart Home Assistant.
 
 ---

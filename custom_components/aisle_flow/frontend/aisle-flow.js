@@ -1710,6 +1710,12 @@ class AisleFlowEditor extends HTMLElement {
         select:focus {
           border-color: var(--primary-color, #03a9f4);
         }
+        button:focus-visible,
+        input:focus-visible,
+        select:focus-visible {
+          outline: 2px solid var(--primary-color, #03a9f4);
+          outline-offset: 2px;
+        }
         input[type="range"] {
           width: 100%;
           accent-color: var(--primary-color, #03a9f4);
@@ -2526,6 +2532,13 @@ const CARD_STYLES = `
   }
   .lookup-input:focus {
     border-color: var(--al-accent);
+  }
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--al-accent, var(--primary-color, #03a9f4));
+    outline-offset: 2px;
   }
   .lookup-dropdown {
     margin-top: 8px;

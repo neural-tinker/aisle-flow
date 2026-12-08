@@ -1,4 +1,5 @@
-# Python / Node / Home Assistant / OS artifacts
+# Python / Node / Pages / Home Assistant / OS artifacts
+_site/
 __pycache__/
 *.py[cod]
 .venv/

@@ -1,0 +1,598 @@
+{
+  "slug": "aisle-flow",
+  "domain": "aisle_flow",
+  "target_type": "integration",
+  "card_title": "Aisle Flow",
+  "card_description": "Multi-store shared grocery list card with custom aisles, offline staple lookup, household history, and real-time household sync.",
+  "version": "2.0.5",
+  "github_owner": "neural-tinker",
+  "repo_name": "aisle-flow",
+  "repo_url": "https://github.com/neural-tinker/aisle-flow",
+  "pages_url": "https://neural-tinker.github.io/aisle-flow/",
+  "bundles": [
+    {
+      "tag": "aisle-flow",
+      "title": "Aisle Flow",
+      "candidates": [
+        "./frontend/aisle-flow.js",
+        "./aisle_flow_static/aisle-flow.js",
+        "../custom_components/aisle_flow/frontend/aisle-flow.js"
+      ]
+    },
+    {
+      "tag": "aisle-flow-history",
+      "title": "Aisle Flow History",
+      "candidates": [
+        "./frontend/aisle-flow-history.js",
+        "./aisle_flow_static/aisle-flow-history.js",
+        "../custom_components/aisle_flow/frontend/aisle-flow-history.js"
+      ]
+    }
+  ],
+  "extra_entities": {},
+  "services": {
+    "add_item": {
+      "name": "Add grocery item",
+      "description": "Add or uncheck an item on an Aisle Flow store list and broadcast live to all shared household devices.",
+      "fields": {
+        "store": {
+          "name": "Store list",
+          "description": "Store list name or store_id (for example, 'costco').",
+          "required": true,
+          "example": "costco",
+          "selector": {
+            "text": {}
+          }
+        },
+        "item": {
+          "name": "Item name",
+          "description": "Grocery item name to add or uncheck.",
+          "required": true,
+          "example": "Rotisserie Chicken",
+          "selector": {
+            "text": {}
+          }
+        },
+        "quantity": {
+          "name": "Quantity",
+          "description": "Freeform quantity string (defaults to '1').",
+          "required": false,
+          "default": "1",
+          "example": "2",
+          "selector": {
+            "text": {}
+          }
+        },
+        "description": {
+          "name": "Notes / description",
+          "description": "Optional item notes or brand preference.",
+          "required": false,
+          "example": "Organic",
+          "selector": {
+            "text": {}
+          }
+        },
+        "aisle": {
+          "name": "Aisle override",
+          "description": "Optional aisle name or aisle_id override.",
+          "required": false,
+          "example": "Bakery",
+          "selector": {
+            "text": {}
+          }
+        }
+      }
+    }
+  },
+  "ws_commands": [
+    "aisle_flow/get_state",
+    "aisle_flow/subscribe",
+    "aisle_flow/mutate",
+    "aisle_flow/household_users"
+  ],
+  "initial_integration_state": {
+    "revision": 1,
+    "updated_at": 1796689021524,
+    "global_settings": {
+      "admin_control_only": true,
+      "admin_lock_card_settings": true,
+      "admin_lock_global_history": true,
+      "admin_lock_inlist_history": false,
+      "admin_lock_list_creation": false,
+      "history_expiration_days": 180,
+      "history_max_items": 400,
+      "undo_timeout_sec": 10
+    },
+    "card_settings": {},
+    "lists": [
+      {
+        "id": "store_trader_joes",
+        "name": "Trader Joe's",
+        "icon": "mdi:shopping-outline",
+        "owner_id": "1e7fc3d431cc406dac530fb490346f7f",
+        "owner_name": "HACS Reviewer",
+        "shared_user_ids": [],
+        "visible_aisles": [
+          {
+            "id": "produce",
+            "name": "Produce",
+            "is_default": true
+          },
+          {
+            "id": "bakery",
+            "name": "Bakery",
+            "is_default": true
+          },
+          {
+            "id": "meat-seafood",
+            "name": "Meat & Seafood",
+            "is_default": true
+          },
+          {
+            "id": "deli",
+            "name": "Deli",
+            "is_default": true
+          },
+          {
+            "id": "dairy-eggs",
+            "name": "Dairy & Eggs",
+            "is_default": true
+          },
+          {
+            "id": "frozen",
+            "name": "Frozen",
+            "is_default": true
+          },
+          {
+            "id": "pantry",
+            "name": "Pantry",
+            "is_default": true
+          },
+          {
+            "id": "beverages",
+            "name": "Beverages",
+            "is_default": true
+          },
+          {
+            "id": "snacks",
+            "name": "Snacks",
+            "is_default": true
+          },
+          {
+            "id": "household",
+            "name": "Household",
+            "is_default": true
+          },
+          {
+            "id": "personal-care",
+            "name": "Personal Care",
+            "is_default": true
+          },
+          {
+            "id": "uncategorized",
+            "name": "Uncategorized",
+            "is_default": true
+          }
+        ],
+        "hidden_aisles": [],
+        "items": [
+          {
+            "id": "item_tj_1",
+            "name": "Avocados",
+            "description": "2 ripe + 1 firm",
+            "quantity": "3",
+            "aisle_id": "produce",
+            "image": null,
+            "checked": false
+          },
+          {
+            "id": "item_tj_2",
+            "name": "Honeycrisp Apples",
+            "description": "",
+            "quantity": "1.5 lb",
+            "aisle_id": "produce",
+            "image": null,
+            "checked": false
+          },
+          {
+            "id": "item_tj_3",
+            "name": "Sourdough Bread",
+            "description": "Sliced boule",
+            "quantity": "1",
+            "aisle_id": "bakery",
+            "image": null,
+            "checked": false
+          },
+          {
+            "id": "item_tj_4",
+            "name": "Greek Yogurt",
+            "description": "Plain whole milk",
+            "quantity": "2",
+            "aisle_id": "dairy-eggs",
+            "image": null,
+            "checked": false
+          },
+          {
+            "id": "item_tj_5",
+            "name": "Organic Pasture Eggs",
+            "description": "Brown dozen",
+            "quantity": "1",
+            "aisle_id": "dairy-eggs",
+            "image": null,
+            "checked": true
+          }
+        ]
+      },
+      {
+        "id": "store_costco",
+        "name": "Costco Wholesale",
+        "icon": "mdi:cart-outline",
+        "owner_id": "1e7fc3d431cc406dac530fb490346f7f",
+        "owner_name": "HACS Reviewer",
+        "shared_user_ids": [],
+        "visible_aisles": [
+          {
+            "id": "produce",
+            "name": "Produce",
+            "is_default": true
+          },
+          {
+            "id": "bakery",
+            "name": "Bakery",
+            "is_default": true
+          },
+          {
+            "id": "meat-seafood",
+            "name": "Meat & Seafood",
+            "is_default": true
+          },
+          {
+            "id": "deli",
+            "name": "Deli",
+            "is_default": true
+          },
+          {
+            "id": "dairy-eggs",
+            "name": "Dairy & Eggs",
+            "is_default": true
+          },
+          {
+            "id": "frozen",
+            "name": "Frozen",
+            "is_default": true
+          },
+          {
+            "id": "pantry",
+            "name": "Pantry",
+            "is_default": true
+          },
+          {
+            "id": "beverages",
+            "name": "Beverages",
+            "is_default": true
+          },
+          {
+            "id": "snacks",
+            "name": "Snacks",
+            "is_default": true
+          },
+          {
+            "id": "household",
+            "name": "Household",
+            "is_default": true
+          },
+          {
+            "id": "personal-care",
+            "name": "Personal Care",
+            "is_default": true
+          },
+          {
+            "id": "uncategorized",
+            "name": "Uncategorized",
+            "is_default": true
+          }
+        ],
+        "hidden_aisles": [],
+        "items": [
+          {
+            "id": "item_co_1",
+            "name": "Wild Salmon Fillets",
+            "description": "Skin-on portions",
+            "quantity": "2 lb",
+            "aisle_id": "meat-seafood",
+            "image": null,
+            "checked": false
+          },
+          {
+            "id": "item_co_2",
+            "name": "Extra Virgin Olive Oil",
+            "description": "Cold pressed",
+            "quantity": "1",
+            "aisle_id": "pantry",
+            "image": null,
+            "checked": false
+          },
+          {
+            "id": "item_co_3",
+            "name": "Paper Towels",
+            "description": "12-roll pack",
+            "quantity": "1",
+            "aisle_id": "household",
+            "image": null,
+            "checked": false
+          }
+        ]
+      },
+      {
+        "id": "store_farmers_mkt",
+        "name": "Farmers Market",
+        "icon": "mdi:sprout-outline",
+        "owner_id": "1e7fc3d431cc406dac530fb490346f7f",
+        "owner_name": "HACS Reviewer",
+        "shared_user_ids": [],
+        "visible_aisles": [
+          {
+            "id": "produce",
+            "name": "Produce",
+            "is_default": true
+          },
+          {
+            "id": "bakery",
+            "name": "Bakery",
+            "is_default": true
+          },
+          {
+            "id": "meat-seafood",
+            "name": "Meat & Seafood",
+            "is_default": true
+          },
+          {
+            "id": "deli",
+            "name": "Deli",
+            "is_default": true
+          },
+          {
+            "id": "dairy-eggs",
+            "name": "Dairy & Eggs",
+            "is_default": true
+          },
+          {
+            "id": "frozen",
+            "name": "Frozen",
+            "is_default": true
+          },
+          {
+            "id": "pantry",
+            "name": "Pantry",
+            "is_default": true
+          },
+          {
+            "id": "beverages",
+            "name": "Beverages",
+            "is_default": true
+          },
+          {
+            "id": "snacks",
+            "name": "Snacks",
+            "is_default": true
+          },
+          {
+            "id": "household",
+            "name": "Household",
+            "is_default": true
+          },
+          {
+            "id": "personal-care",
+            "name": "Personal Care",
+            "is_default": true
+          },
+          {
+            "id": "uncategorized",
+            "name": "Uncategorized",
+            "is_default": true
+          }
+        ],
+        "hidden_aisles": [],
+        "items": [
+          {
+            "id": "item_fm_1",
+            "name": "Heirloom Tomatoes",
+            "description": "",
+            "quantity": "4",
+            "aisle_id": "produce",
+            "image": null,
+            "checked": false
+          },
+          {
+            "id": "item_fm_2",
+            "name": "Local Wildflower Honey",
+            "description": "Glass jar",
+            "quantity": "1",
+            "aisle_id": "pantry",
+            "image": null,
+            "checked": false
+          }
+        ]
+      }
+    ],
+    "history": [
+      {
+        "key": "avocados",
+        "name": "Avocados",
+        "default_aisle_id": "produce",
+        "store_aisle_overrides": {},
+        "last_description": "2 ripe + 1 firm",
+        "last_quantity": "3",
+        "image": null,
+        "last_used": 1796602621524,
+        "last_purchased": 1796602621524,
+        "purchases": [
+          {
+            "checkout_id": "seed_chk_1",
+            "ts": 1795047421524,
+            "store_id": "store_trader_joes",
+            "store_name": "Trader Joe's",
+            "quantity": "3",
+            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
+            "user_name": "HACS Reviewer"
+          },
+          {
+            "checkout_id": "seed_chk_2",
+            "ts": 1795911421524,
+            "store_id": "store_trader_joes",
+            "store_name": "Trader Joe's",
+            "quantity": "3",
+            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
+            "user_name": "HACS Reviewer"
+          },
+          {
+            "checkout_id": "seed_chk_3",
+            "ts": 1796602621524,
+            "store_id": "store_trader_joes",
+            "store_name": "Trader Joe's",
+            "quantity": "3",
+            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
+            "user_name": "HACS Reviewer"
+          }
+        ]
+      },
+      {
+        "key": "oat milk",
+        "name": "Oat Milk",
+        "default_aisle_id": "dairy-eggs",
+        "store_aisle_overrides": {},
+        "last_description": "Unsweetened",
+        "last_quantity": "2",
+        "image": null,
+        "last_used": 1796516221524,
+        "last_purchased": 1796516221524,
+        "purchases": [
+          {
+            "checkout_id": "seed_chk_4",
+            "ts": 1795479421524,
+            "store_id": "store_trader_joes",
+            "store_name": "Trader Joe's",
+            "quantity": "2",
+            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
+            "user_name": "HACS Reviewer"
+          },
+          {
+            "checkout_id": "seed_chk_5",
+            "ts": 1796516221524,
+            "store_id": "store_trader_joes",
+            "store_name": "Trader Joe's",
+            "quantity": "2",
+            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
+            "user_name": "HACS Reviewer"
+          }
+        ]
+      },
+      {
+        "key": "sourdough bread",
+        "name": "Sourdough Bread",
+        "default_aisle_id": "bakery",
+        "store_aisle_overrides": {},
+        "last_description": "Sliced boule",
+        "last_quantity": "1",
+        "image": null,
+        "last_used": 1796429821524,
+        "last_purchased": 1796429821524,
+        "purchases": [
+          {
+            "checkout_id": "seed_chk_6",
+            "ts": 1795306621524,
+            "store_id": "store_trader_joes",
+            "store_name": "Trader Joe's",
+            "quantity": "1",
+            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
+            "user_name": "HACS Reviewer"
+          },
+          {
+            "checkout_id": "seed_chk_7",
+            "ts": 1796429821524,
+            "store_id": "store_trader_joes",
+            "store_name": "Trader Joe's",
+            "quantity": "1",
+            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
+            "user_name": "HACS Reviewer"
+          }
+        ]
+      },
+      {
+        "key": "coffee beans",
+        "name": "Coffee Beans",
+        "default_aisle_id": "beverages",
+        "store_aisle_overrides": {},
+        "last_description": "Medium roast whole bean",
+        "last_quantity": "1",
+        "image": null,
+        "last_used": 1796257021524,
+        "last_purchased": 1796257021524,
+        "purchases": [
+          {
+            "checkout_id": "seed_chk_8",
+            "ts": 1796257021524,
+            "store_id": "store_costco",
+            "store_name": "Costco Wholesale",
+            "quantity": "1",
+            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
+            "user_name": "HACS Reviewer"
+          }
+        ]
+      },
+      {
+        "key": "sparkling water",
+        "name": "Sparkling Water",
+        "default_aisle_id": "beverages",
+        "store_aisle_overrides": {},
+        "last_description": "12-pack cans",
+        "last_quantity": "2",
+        "image": null,
+        "last_used": 1796170621524,
+        "last_purchased": 1796170621524,
+        "purchases": [
+          {
+            "checkout_id": "seed_chk_9",
+            "ts": 1794874621524,
+            "store_id": "store_costco",
+            "store_name": "Costco Wholesale",
+            "quantity": "2",
+            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
+            "user_name": "HACS Reviewer"
+          },
+          {
+            "checkout_id": "seed_chk_10",
+            "ts": 1796170621524,
+            "store_id": "store_costco",
+            "store_name": "Costco Wholesale",
+            "quantity": "2",
+            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
+            "user_name": "HACS Reviewer"
+          }
+        ]
+      },
+      {
+        "key": "boneless chicken thighs",
+        "name": "Boneless Chicken Thighs",
+        "default_aisle_id": "meat-seafood",
+        "store_aisle_overrides": {},
+        "last_description": "",
+        "last_quantity": "1.5 lb",
+        "image": null,
+        "last_used": 1795997821524,
+        "last_purchased": 1795997821524,
+        "purchases": [
+          {
+            "checkout_id": "seed_chk_11",
+            "ts": 1795997821524,
+            "store_id": "store_costco",
+            "store_name": "Costco Wholesale",
+            "quantity": "1.5 lb",
+            "user_id": "1e7fc3d431cc406dac530fb490346f7f",
+            "user_name": "HACS Reviewer"
+          }
+        ]
+      }
+    ]
+  }
+}

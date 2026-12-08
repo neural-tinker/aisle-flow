@@ -35,11 +35,12 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Check Python AST, ES module syntax & HACS/Integration manifests
+      - name: Check Python AST, ES module syntax, static sandbox & HACS/Integration manifests
         run: |
           for js_file in custom_components/aisle_flow/frontend/*.js; do
             node --check --input-type=module < "$js_file"
           done
+          node --check --input-type=module < "docs/sandbox-harness.js"
           python3 -B - <<'PY'
           import ast, json, re
           from pathlib import Path
@@ -76,12 +77,21 @@ jobs:
 
           for req_file in (
               Path("LICENSE"),
+              Path("docs/.nojekyll"),
+              Path("docs/index.html"),
+              Path("docs/sandbox-harness.js"),
+              Path("docs/sandbox-config.json"),
+              Path(".github/workflows/pages.yml"),
               comp_dir / "translations" / "en.json",
               comp_dir / "brand" / "icon.png",
               comp_dir / "brand" / "icon@2x.png",
           ):
               if not req_file.is_file():
                   raise SystemExit(f"Missing required file: {req_file}")
+
+          sbx_cfg = json.loads(Path("docs/sandbox-config.json").read_text(encoding="utf-8"))
+          if sbx_cfg.get("domain") != domain or sbx_cfg.get("target_type") != "integration":
+              raise SystemExit(f"Invalid docs/sandbox-config.json metadata: {sbx_cfg}")
 
           readme = Path("README.md").read_text(encoding="utf-8")
           rel_dist = [m.group(1) for m in re.finditer(r"\]\((\.?/dist/[^)]+)\)", readme)]
