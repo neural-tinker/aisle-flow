@@ -139,6 +139,9 @@ def _sanitize_card_framing_dict(
     if apply_defaults or "show_header" in src:
         out["show_header"] = bool(src.get("show_header", True))
 
+    if apply_defaults or "haptics" in src:
+        out["haptics"] = bool(src.get("haptics", True))
+
     if apply_defaults or "height_mode" in src:
         hm = str(src.get("height_mode") or "auto").strip()
         out["height_mode"] = hm if hm in VALID_HEIGHT_MODES else "auto"

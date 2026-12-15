@@ -1,6 +1,6 @@
 /*!
  * Aisle Flow History (aisle-flow-history)
- * @version 2.0.5
+ * @version 2.0.6
  * @author neural-tinker
  * @license MIT
  * Copyright (c) 2026 neural-tinker
@@ -10,7 +10,7 @@
 const CARD_TAG = "aisle-flow-history";
 const EDITOR_TAG = `${CARD_TAG}-editor`;
 const CARD_TITLE = "Aisle Flow History";
-const CARD_VERSION = "2.0.5";
+const CARD_VERSION = "2.0.6";
 const CARD_DESCRIPTION =
   "Interactive household grocery purchase history bar graph with date range, store & shopper filters, and toggleable item rows.";
 const CARD_PREFIX = "aisle_flow_history";
@@ -27,6 +27,7 @@ const MAX_PURCHASE_EVENTS_PER_ITEM = 250;
 const HISTORY_FRAMING_KEYS = Object.freeze([
   "title",
   "show_header",
+  "haptics",
   "height_mode",
   "card_height",
   "compact_density",
@@ -65,6 +66,7 @@ const DEFAULT_CONFIG = Object.freeze({
   card_id: null,
   title: "Purchase History",
   show_header: true,
+  haptics: true,
   height_mode: "auto",
   card_height: 540,
   compact_density: false,
@@ -83,6 +85,11 @@ const EDITOR_SCHEMA = Object.freeze([
   {
     key: "show_header",
     label: "Show Header Title",
+    type: "boolean",
+  },
+  {
+    key: "haptics",
+    label: "Haptic Feedback",
     type: "boolean",
   },
   {
@@ -140,6 +147,56 @@ const EDITOR_SCHEMA = Object.freeze([
     type: "boolean",
   },
 ]);
+
+/* -------------------------------------------------------------------------- */
+/* Home Assistant Companion App Haptics Bridge (Single-File, No Audio)        */
+/* -------------------------------------------------------------------------- */
+
+const VALID_HAPTIC_TYPES = Object.freeze(
+  new Set([
+    "success",
+    "warning",
+    "failure",
+    "light",
+    "medium",
+    "heavy",
+    "selection",
+  ])
+);
+const HAPTIC_SELECTION_THROTTLE_MS = 50;
+const HAPTIC_PENDING_DEFAULT_TTL_MS = 8000;
+
+function isHapticTargetDisabled(el) {
+  let node = el;
+  while (node && (node instanceof HTMLElement || node instanceof SVGElement)) {
+    if (
+      node.hasAttribute("disabled") ||
+      node.getAttribute("aria-disabled") === "true"
+    ) {
+      return true;
+    }
+    node = node.parentElement;
+  }
+  return false;
+}
+
+function dispatchCompanionHaptic(host, type = "light") {
+  if (!VALID_HAPTIC_TYPES.has(type)) return false;
+  if (host?._config?.haptics === false) return false;
+  if (host?._pickerPreviewMode) return false;
+  if (typeof document !== "undefined" && document.hidden) return false;
+  if (typeof window === "undefined") return false;
+  if (type === "selection") {
+    const now =
+      typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (now - (host._lastSelectionHaptic || 0) < HAPTIC_SELECTION_THROTTLE_MS) {
+      return false;
+    }
+    host._lastSelectionHaptic = now;
+  }
+  window.dispatchEvent(new CustomEvent("haptic", { detail: type }));
+  return true;
+}
 
 function deepClone(value) {
   if (value === null || typeof value !== "object") {
@@ -585,6 +642,8 @@ function sanitizeCardConfig(raw) {
       src.show_header !== undefined
         ? Boolean(src.show_header)
         : DEFAULT_CONFIG.show_header,
+    haptics:
+      src.haptics !== undefined ? Boolean(src.haptics) : DEFAULT_CONFIG.haptics,
     height_mode: heightMode,
     card_height: cardHeight,
     compact_density: Boolean(src.compact_density),
@@ -751,6 +810,12 @@ const EDITOR_STYLES = `
   .reset-btn:hover {
     background: color-mix(in srgb, var(--error-color, #db4437) 10%, transparent);
   }
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--primary-color, #03a9f4);
+    outline-offset: 2px;
+  }
 `;
 
 class AisleFlowHistoryEditor extends HTMLElement {
@@ -760,8 +825,11 @@ class AisleFlowHistoryEditor extends HTMLElement {
     this._config = deepClone(DEFAULT_CONFIG);
     this._rawIncomingConfig = {};
     this._hass = null;
+    this._lovelace = null;
     this._domBuilt = false;
     this._hydratedBackendCardId = null;
+    this._hapticsBound = false;
+    this._lastSelectionHaptic = 0;
   }
 
   set hass(hass) {
@@ -771,6 +839,40 @@ class AisleFlowHistoryEditor extends HTMLElement {
 
   get hass() {
     return this._hass;
+  }
+
+  set lovelace(lovelace) {
+    this._lovelace = lovelace;
+  }
+
+  get lovelace() {
+    return this._lovelace;
+  }
+
+  _initHaptics() {
+    if (this._hapticsBound || !this.shadowRoot) return;
+    this._hapticsBound = true;
+    this.shadowRoot.addEventListener(
+      "click",
+      (e) => {
+        if (e.__forgeHapticHandled) return;
+        const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+        const el = path.find(
+          (n) =>
+            (n instanceof HTMLElement || n instanceof SVGElement) &&
+            (n.dataset?.haptic || n.getAttribute?.("data-haptic"))
+        );
+        const type = el?.dataset?.haptic || el?.getAttribute?.("data-haptic");
+        if (!el || !type || isHapticTargetDisabled(el)) return;
+        e.__forgeHapticHandled = true;
+        this._haptic(type);
+      },
+      { capture: true }
+    );
+  }
+
+  _haptic(type = "light") {
+    return dispatchCompanionHaptic(this, type);
   }
 
   connectedCallback() {
@@ -850,8 +952,14 @@ class AisleFlowHistoryEditor extends HTMLElement {
         const input = document.createElement("input");
         input.type = "checkbox";
         input.dataset.key = field.key;
+        if (field.key !== "haptics") {
+          input.dataset.haptic = "light";
+        }
         input.addEventListener("change", () => {
           this._emitChange({ [field.key]: input.checked });
+          if (field.key === "haptics" && input.checked) {
+            this._haptic("light");
+          }
         });
         row.append(lbl, input);
         form.appendChild(row);
@@ -877,6 +985,10 @@ class AisleFlowHistoryEditor extends HTMLElement {
         const onRangeInput = () => {
           const val = Number(slider.value);
           badge.textContent = `${val}${field.unit || ""}`;
+          if (String(val) !== slider.dataset.lastStepVal) {
+            slider.dataset.lastStepVal = String(val);
+            this._haptic("selection");
+          }
           this._emitChange({ [field.key]: val });
         };
         slider.addEventListener("input", onRangeInput);
@@ -898,6 +1010,7 @@ class AisleFlowHistoryEditor extends HTMLElement {
           select.appendChild(opt);
         }
         select.addEventListener("change", () => {
+          this._haptic("selection");
           this._emitChange({ [field.key]: select.value });
         });
         row.append(lbl, select);
@@ -926,6 +1039,7 @@ class AisleFlowHistoryEditor extends HTMLElement {
     resetBtn.type = "button";
     resetBtn.className = "reset-btn";
     resetBtn.dataset.role = "reset-defaults";
+    resetBtn.dataset.haptic = "heavy";
     resetBtn.textContent = "Reset to Defaults";
     resetBtn.addEventListener("click", () => {
       const preservedId = this._config?.card_id || null;
@@ -951,6 +1065,7 @@ class AisleFlowHistoryEditor extends HTMLElement {
 
     this.shadowRoot.innerHTML = "";
     this.shadowRoot.append(styleEl, form);
+    this._initHaptics();
   }
 
   _syncControlValues() {
@@ -963,6 +1078,7 @@ class AisleFlowHistoryEditor extends HTMLElement {
         el.checked = Boolean(val);
       } else if (field.type === "range") {
         el.value = String(val);
+        el.dataset.lastStepVal = String(val ?? "");
         const badge = this.shadowRoot.querySelector(`[data-badge-for="${field.key}"]`);
         if (badge) {
           badge.textContent = `${val}${field.unit || ""}`;
@@ -1681,9 +1797,13 @@ class AisleFlowHistoryCard extends HTMLElement {
     this._globalSettings = null;
     this._hass = null;
     this._isPanel = false;
+    this._editPreview = false;
     this._pickerPreviewMode = false;
     this._domBuilt = false;
     this._drawerOpen = false;
+    this._hapticsBound = false;
+    this._lastSelectionHaptic = 0;
+    this._pendingHaptics = new Map();
     this._stateData = { lists: [], history: [] };
     this._backendStatus = "idle";
     this._backendHydrated = false;
@@ -1719,6 +1839,64 @@ class AisleFlowHistoryCard extends HTMLElement {
       }
     };
     this._resolveAssetUrl = (rel) => resolveAssetUrl(rel, this._hass);
+  }
+
+  set preview(val) {
+    this._editPreview = Boolean(val);
+    if (this.isConnected && !this._pickerPreviewMode) {
+      this._syncViewportSizing();
+    }
+  }
+
+  get preview() {
+    return this._editPreview;
+  }
+
+  _initHaptics() {
+    if (this._hapticsBound || !this.shadowRoot) return;
+    this._hapticsBound = true;
+    this.shadowRoot.addEventListener(
+      "click",
+      (e) => {
+        if (e.__forgeHapticHandled) return;
+        const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+        const el = path.find(
+          (n) =>
+            (n instanceof HTMLElement || n instanceof SVGElement) &&
+            (n.dataset?.haptic || n.getAttribute?.("data-haptic"))
+        );
+        const type = el?.dataset?.haptic || el?.getAttribute?.("data-haptic");
+        if (!el || !type || isHapticTargetDisabled(el)) return;
+        e.__forgeHapticHandled = true;
+        this._haptic(type);
+      },
+      { capture: true }
+    );
+  }
+
+  _haptic(type = "light") {
+    return dispatchCompanionHaptic(this, type);
+  }
+
+  _expectHapticConfirmation(key, ttlMs = HAPTIC_PENDING_DEFAULT_TTL_MS) {
+    if (!key) return;
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    this._pendingHaptics.set(key, now + Math.max(250, Number(ttlMs) || HAPTIC_PENDING_DEFAULT_TTL_MS));
+  }
+
+  _confirmPendingHaptic(key, type = "success") {
+    if (!key || !this._pendingHaptics.has(key)) return false;
+    const expiresAt = this._pendingHaptics.get(key);
+    this._pendingHaptics.delete(key);
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (now > expiresAt) return false;
+    return this._haptic(type);
+  }
+
+  _clearPendingHaptic(key) {
+    if (key) {
+      this._pendingHaptics.delete(key);
+    }
   }
 
   _hasPendingCardSettingsSave() {
@@ -1924,6 +2102,7 @@ class AisleFlowHistoryCard extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._pendingHaptics.clear();
     clearTimeout(this._postLayoutTimer);
     if (this._saveDebounceTimer) {
       clearTimeout(this._saveDebounceTimer);
@@ -1978,7 +2157,7 @@ class AisleFlowHistoryCard extends HTMLElement {
   }
 
   _isFullHeightActive() {
-    if (this._isInsideEditDialog()) return false;
+    if (this._editPreview || this._isInsideEditDialog()) return false;
     const mode = this._config.height_mode || "auto";
     if (mode === "fixed") return false;
     if (mode === "fullscreen") return true;
@@ -2364,13 +2543,14 @@ class AisleFlowHistoryCard extends HTMLElement {
             </div>
             <div class="topbar-right">
               <div class="mode-toggle" data-role="chart-mode-toggle" role="group" aria-label="Graph View Mode">
-                <button type="button" class="mode-btn" data-mode="by_item" data-active="true">By Item</button>
-                <button type="button" class="mode-btn" data-mode="over_time" data-active="false">Over Time</button>
+                <button type="button" class="mode-btn" data-mode="by_item" data-active="true" data-haptic="light">By Item</button>
+                <button type="button" class="mode-btn" data-mode="over_time" data-active="false" data-haptic="light">Over Time</button>
               </div>
               <button
                 type="button"
                 class="settings-gear-btn"
                 data-role="settings-gear"
+                data-haptic="light"
                 aria-label="Card Settings"
                 title="Card Settings"
               >
@@ -2410,8 +2590,8 @@ class AisleFlowHistoryCard extends HTMLElement {
               <div class="items-header">
                 <span class="items-heading" data-role="items-heading">Purchased Items</span>
                 <div class="bulk-btns" data-role="bulk-btns">
-                  <button type="button" class="mini-link-btn" data-role="check-all-items">All On</button>
-                  <button type="button" class="mini-link-btn" data-role="uncheck-all-items">Hide All</button>
+                  <button type="button" class="mini-link-btn" data-role="check-all-items" data-haptic="light">All On</button>
+                  <button type="button" class="mini-link-btn" data-role="uncheck-all-items" data-haptic="light">Hide All</button>
                 </div>
               </div>
               <div class="items-list" data-role="history-items-list"></div>
@@ -2423,7 +2603,7 @@ class AisleFlowHistoryCard extends HTMLElement {
         <aside class="settings-drawer" data-role="settings-drawer" data-open="false" aria-label="Card Settings Drawer">
           <div class="drawer-header">
             <span class="drawer-title">History Card Settings</span>
-            <button type="button" class="drawer-close-btn" data-role="settings-close" aria-label="Close Settings">&times;</button>
+            <button type="button" class="drawer-close-btn" data-role="settings-close" data-haptic="light" aria-label="Close Settings">&times;</button>
           </div>
           <div class="drawer-body" data-role="drawer-body">
             <div data-role="user-prefs-mount"></div>
@@ -2432,6 +2612,7 @@ class AisleFlowHistoryCard extends HTMLElement {
         </aside>
       </ha-card>
     `;
+    this._initHaptics();
 
     const rangeWrap = this.shadowRoot.querySelector('[data-role="range-pills"]');
     for (const opt of RANGE_OPTIONS) {
@@ -2439,6 +2620,7 @@ class AisleFlowHistoryCard extends HTMLElement {
       btn.type = "button";
       btn.className = "range-pill";
       btn.dataset.range = opt.value;
+      btn.dataset.haptic = "light";
       btn.textContent = opt.label;
       btn.addEventListener("click", () => {
         this._rangeUserTouched = true;
@@ -2460,6 +2642,7 @@ class AisleFlowHistoryCard extends HTMLElement {
 
     const storeFilter = this.shadowRoot.querySelector('[data-role="store-filter"]');
     storeFilter.addEventListener("change", () => {
+      this._haptic("selection");
       this._selectedStoreId = storeFilter.value || "all";
       this._activeBarDetail = "";
       this._renderView();
@@ -2467,6 +2650,7 @@ class AisleFlowHistoryCard extends HTMLElement {
 
     const shopperFilter = this.shadowRoot.querySelector('[data-role="shopper-filter"]');
     shopperFilter.addEventListener("change", () => {
+      this._haptic("selection");
       this._selectedShopperKey = shopperFilter.value || "all";
       this._activeBarDetail = "";
       this._renderView();
@@ -2478,12 +2662,14 @@ class AisleFlowHistoryCard extends HTMLElement {
     endInput.value = this._customEndStr;
     startInput.addEventListener("change", () => {
       if (startInput.value) {
+        this._haptic("selection");
         this._customStartStr = startInput.value;
         this._renderView();
       }
     });
     endInput.addEventListener("change", () => {
       if (endInput.value) {
+        this._haptic("selection");
         this._customEndStr = endInput.value;
         this._renderView();
       }
@@ -2546,6 +2732,7 @@ class AisleFlowHistoryCard extends HTMLElement {
       cb.type = "checkbox";
       cb.className = "pinkify-checkbox";
       cb.dataset.role = "pinkify-checkbox";
+      cb.dataset.haptic = "light";
       cb.checked = Boolean(this._userPinkify);
       cb.addEventListener("change", () => {
         this._saveUserPinkify(cb.checked);
@@ -2682,6 +2869,9 @@ class AisleFlowHistoryCard extends HTMLElement {
     } catch (err) {
       if (seq > this._ackedCardSettingsSeq) {
         this._ackedCardSettingsSeq = seq;
+      }
+      if (["unauthorized", "not_found", "invalid_format"].includes(String(err?.code || ""))) {
+        this._haptic("failure");
       }
       console.debug(
         `[${CARD_TAG}] Card settings save fallback (localStorage kept):`,
@@ -2974,6 +3164,7 @@ class AisleFlowHistoryCard extends HTMLElement {
       const group = document.createElementNS(ns, "g");
       group.setAttribute("class", "bar-group");
       group.setAttribute("data-role", "chart-bar");
+      group.setAttribute("data-haptic", "light");
       group.setAttribute("data-bar-label", bar.label);
       group.setAttribute("data-bar-count", String(bar.count));
 
@@ -3222,6 +3413,7 @@ class AisleFlowHistoryCard extends HTMLElement {
           cb.type = "checkbox";
           cb.className = "item-checkbox";
           cb.dataset.role = "history-item-checkbox";
+          cb.dataset.haptic = "light";
           cb.checked = item.included;
           cb.setAttribute("aria-label", `Include ${item.name} in graph`);
 
@@ -3283,6 +3475,10 @@ class AisleFlowHistoryCard extends HTMLElement {
 
           row.addEventListener("click", (ev) => {
             if (ev.target === cb) return;
+            if (!ev.__forgeHapticHandled) {
+              ev.__forgeHapticHandled = true;
+              this._haptic("light");
+            }
             toggleItemInclusion();
           });
 

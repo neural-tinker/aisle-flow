@@ -1,6 +1,6 @@
 /*!
  * Aisle Flow (aisle-flow)
- * @version 2.0.5
+ * @version 2.0.6
  * @author neural-tinker
  * @license MIT
  * Copyright (c) 2026 neural-tinker
@@ -10,7 +10,7 @@
 const CARD_TAG = "aisle-flow";
 const EDITOR_TAG = `${CARD_TAG}-editor`;
 const CARD_TITLE = "Aisle Flow";
-const CARD_VERSION = "2.0.5";
+const CARD_VERSION = "2.0.6";
 const CARD_DESCRIPTION =
   "Multi-store shared grocery list card with custom aisles, offline staple lookup, household history, and real-time household sync.";
 const CARD_PREFIX = "aisle_flow";
@@ -31,6 +31,7 @@ const MAX_PURCHASE_EVENTS_PER_ITEM = 250;
 const CARD_FRAMING_KEYS = Object.freeze([
   "title",
   "show_header",
+  "haptics",
   "height_mode",
   "card_height",
   "compact_density",
@@ -78,6 +79,7 @@ const DEFAULT_CONFIG = Object.freeze({
   card_id: null,
   title: "Aisle Flow",
   show_header: true,
+  haptics: true,
   height_mode: "auto",
   card_height: 520,
   compact_density: false,
@@ -134,6 +136,11 @@ const EDITOR_SCHEMA = Object.freeze([
   {
     key: "show_header",
     label: "Show Root Header Title",
+    type: "boolean",
+  },
+  {
+    key: "haptics",
+    label: "Haptic Feedback",
     type: "boolean",
   },
   {
@@ -683,6 +690,7 @@ function extractAisleFlowFramingSettings(cfg) {
     title:
       typeof src.title === "string" ? src.title : DEFAULT_CONFIG.title,
     show_header: src.show_header !== false,
+    haptics: src.haptics !== false,
     height_mode: ["auto", "fullscreen", "fixed"].includes(src.height_mode)
       ? src.height_mode
       : "auto",
@@ -1421,6 +1429,36 @@ function createMdiIconElement(iconName, sizePx = 20) {
   return svg;
 }
 
+/**
+ * Home Assistant Companion App Haptics (`window` `CustomEvent("haptic")`, zero audio).
+ * Official HA `HapticType` values: "light", "medium", "heavy", "selection",
+ * "success", "warning", "failure".
+ */
+const VALID_HAPTIC_TYPES = Object.freeze(
+  new Set(["light", "medium", "heavy", "selection", "success", "warning", "failure"])
+);
+const HAPTIC_SELECTION_THROTTLE_MS = 50;
+const HAPTIC_PENDING_DEFAULT_TTL_MS = 8000;
+const HAPTIC_LONG_PRESS_MS = 450;
+
+function isHapticTargetDisabled(el) {
+  if (!el || typeof el !== "object") return true;
+  if (el.disabled === true) return true;
+  if (typeof el.matches === "function" && el.matches(":disabled")) return true;
+  if (typeof el.getAttribute === "function" && el.getAttribute("aria-disabled") === "true") {
+    return true;
+  }
+  if (typeof el.closest === "function" && el.closest("[disabled], [aria-disabled='true']")) {
+    return true;
+  }
+  return false;
+}
+
+function dispatchCompanionHaptic(type = "light") {
+  if (typeof window === "undefined" || !VALID_HAPTIC_TYPES.has(type)) return;
+  window.dispatchEvent(new CustomEvent("haptic", { detail: type }));
+}
+
 /* -------------------------------------------------------------------------- */
 /* Shared Visual Settings Editor (`aisle-flow-editor`)                        */
 /* -------------------------------------------------------------------------- */
@@ -1432,9 +1470,40 @@ class AisleFlowEditor extends HTMLElement {
     this._config = deepClone(DEFAULT_CONFIG);
     this._rawIncomingConfig = {};
     this._hass = null;
+    this._lovelace = null;
     this._rendered = false;
+    this._hapticsBound = false;
+    this._lastSelectionHaptic = 0;
     this._hydratedBackendCardId = null;
     this._globalSettingsDebounceTimer = null;
+  }
+
+  _initHaptics() {
+    if (this._hapticsBound || !this.shadowRoot) return;
+    this._hapticsBound = true;
+    this.shadowRoot.addEventListener(
+      "click",
+      (e) => {
+        if (e.__forgeHapticHandled) return;
+        const el = e.composedPath().find((n) => n?.dataset?.haptic);
+        if (!el || isHapticTargetDisabled(el)) return;
+        e.__forgeHapticHandled = true;
+        this._haptic(el.dataset.haptic);
+      },
+      { capture: true }
+    );
+  }
+
+  _haptic(type = "light") {
+    if (this._config?.haptics === false) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    if (!VALID_HAPTIC_TYPES.has(type)) return;
+    if (type === "selection") {
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+      if (now - (this._lastSelectionHaptic || 0) < HAPTIC_SELECTION_THROTTLE_MS) return;
+      this._lastSelectionHaptic = now;
+    }
+    dispatchCompanionHaptic(type);
   }
 
   disconnectedCallback() {
@@ -1452,6 +1521,14 @@ class AisleFlowEditor extends HTMLElement {
 
   get hass() {
     return this._hass;
+  }
+
+  set lovelace(lovelace) {
+    this._lovelace = lovelace;
+  }
+
+  get lovelace() {
+    return this._lovelace;
   }
 
   setConfig(config) {
@@ -1769,11 +1846,13 @@ class AisleFlowEditor extends HTMLElement {
       </style>
       <div class="editor-root" data-role="editor-controls"></div>
       <div class="editor-footer">
-        <button type="button" class="reset-btn" data-role="reset-defaults">
+        <button type="button" class="reset-btn" data-role="reset-defaults" data-haptic="heavy">
           Reset to Defaults
         </button>
       </div>
     `;
+
+    this._initHaptics();
 
     const container = this.shadowRoot.querySelector('[data-role="editor-controls"]');
 
@@ -1816,6 +1895,7 @@ class AisleFlowEditor extends HTMLElement {
         masterInput.id = `ctrl-${field.key}`;
         masterInput.dataset.key = field.key;
         masterInput.dataset.role = "admin-lock-checkbox";
+        masterInput.dataset.haptic = "light";
         masterInput.addEventListener("change", () => {
           if (field.adminOnly && !this._isCurrentUserAdmin()) {
             masterInput.checked = Boolean(this._config[field.key]);
@@ -1853,6 +1933,7 @@ class AisleFlowEditor extends HTMLElement {
           subInput.id = `ctrl-${sub.key}`;
           subInput.dataset.key = sub.key;
           subInput.dataset.role = "admin-sublock-checkbox";
+          subInput.dataset.haptic = "light";
           subInput.addEventListener("change", () => {
             if (!this._isCurrentUserAdmin()) {
               subInput.checked = Boolean(this._config[sub.key]);
@@ -1886,12 +1967,18 @@ class AisleFlowEditor extends HTMLElement {
         input.type = "checkbox";
         input.id = `ctrl-${field.key}`;
         input.dataset.key = field.key;
+        if (field.key !== "haptics") {
+          input.dataset.haptic = "light";
+        }
         input.addEventListener("change", () => {
           if (field.adminOnly && !this._isCurrentUserAdmin()) {
             input.checked = Boolean(this._config[field.key]);
             return;
           }
           this._updateField(field.key, input.checked);
+          if (field.key === "haptics" && input.checked) {
+            this._haptic("light");
+          }
         });
 
         row.append(label, input);
@@ -1919,6 +2006,10 @@ class AisleFlowEditor extends HTMLElement {
         input.addEventListener("input", () => {
           const numericVal = Number(input.value);
           badge.textContent = `${numericVal}${field.unit || ""}`;
+          if (String(numericVal) !== input.dataset.lastStepVal) {
+            input.dataset.lastStepVal = String(numericVal);
+            this._haptic("selection");
+          }
           this._updateField(field.key, numericVal);
         });
 
@@ -1941,6 +2032,7 @@ class AisleFlowEditor extends HTMLElement {
           select.appendChild(optionEl);
         }
         select.addEventListener("change", () => {
+          this._haptic("selection");
           this._updateField(field.key, select.value);
         });
 
@@ -2013,8 +2105,13 @@ class AisleFlowEditor extends HTMLElement {
       const val = this._config[field.key] ?? DEFAULT_CONFIG[field.key];
       if (field.type === "boolean") {
         control.checked = Boolean(val);
-      } else if (this.shadowRoot.activeElement !== control) {
-        control.value = String(val ?? "");
+      } else {
+        if (this.shadowRoot.activeElement !== control) {
+          control.value = String(val ?? "");
+        }
+        if (field.type === "range") {
+          control.dataset.lastStepVal = String(val ?? "");
+        }
       }
 
       const badge = this.shadowRoot.querySelector(`[data-badge-for="${field.key}"]`);
@@ -3780,8 +3877,13 @@ class AisleFlowCard extends HTMLElement {
     this._storeData = createEmptyStoreData();
     this._hass = null;
     this._isPanel = false;
+    this._editPreview = false;
     this._pickerPreviewMode = false;
     this._domBuilt = false;
+    this._hapticsBound = false;
+    this._lastSelectionHaptic = 0;
+    this._pendingHaptics = new Map();
+    this._itemHoldTimer = null;
     this._drawerOpen = false;
     this._listDrawerOpen = false;
     this._modalState = null;
@@ -3962,6 +4064,20 @@ class AisleFlowCard extends HTMLElement {
 
   get isPanel() {
     return this._isPanel;
+  }
+
+  set preview(value) {
+    const next = Boolean(value);
+    if (this._editPreview !== next) {
+      this._editPreview = next;
+      if (this.isConnected && !this._pickerPreviewMode) {
+        this._handleViewportEnvironmentChange();
+      }
+    }
+  }
+
+  get preview() {
+    return this._editPreview;
   }
 
   setConfig(config) {
@@ -4199,6 +4315,11 @@ class AisleFlowCard extends HTMLElement {
     if (!this._pickerPreviewMode) {
       this._saveUiSessionState();
     }
+    this._pendingHaptics.clear();
+    if (this._itemHoldTimer) {
+      clearTimeout(this._itemHoldTimer);
+      this._itemHoldTimer = null;
+    }
     if (typeof document !== "undefined") {
       document.removeEventListener("visibilitychange", this._boundVisibilityRefresh);
     }
@@ -4236,6 +4357,64 @@ class AisleFlowCard extends HTMLElement {
         this._broadcastChannel.close();
       } catch (_) {}
       this._broadcastChannel = null;
+    }
+  }
+
+  /* ------------------ Companion App Haptics (`window` event) --------------- */
+
+  _initHaptics() {
+    if (this._hapticsBound || !this.shadowRoot) return;
+    this._hapticsBound = true;
+    this.shadowRoot.addEventListener(
+      "click",
+      (e) => {
+        if (e.__forgeHapticHandled) return;
+        const el = e.composedPath().find((n) => n?.dataset?.haptic);
+        if (!el || isHapticTargetDisabled(el)) return;
+        e.__forgeHapticHandled = true;
+        this._haptic(el.dataset.haptic);
+      },
+      { capture: true }
+    );
+  }
+
+  _haptic(type = "light") {
+    if (this._config?.haptics === false) return;
+    if (this._pickerPreviewMode) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    if (!VALID_HAPTIC_TYPES.has(type)) return;
+    if (type === "selection") {
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+      if (now - (this._lastSelectionHaptic || 0) < HAPTIC_SELECTION_THROTTLE_MS) return;
+      this._lastSelectionHaptic = now;
+    }
+    dispatchCompanionHaptic(type);
+  }
+
+  _expectHapticConfirmation(actionKey = "default", ttlMs = HAPTIC_PENDING_DEFAULT_TTL_MS) {
+    if (!actionKey || this._config?.haptics === false) return;
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    this._pendingHaptics.set(
+      actionKey,
+      now + Math.max(250, Number(ttlMs) || HAPTIC_PENDING_DEFAULT_TTL_MS)
+    );
+  }
+
+  _confirmPendingHaptic(actionKey = "default", type = "success") {
+    const expiresAt = this._pendingHaptics.get(actionKey);
+    if (!expiresAt) return false;
+    this._pendingHaptics.delete(actionKey);
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (now <= expiresAt) {
+      this._haptic(type);
+      return true;
+    }
+    return false;
+  }
+
+  _clearPendingHaptic(actionKey = "default") {
+    if (actionKey) {
+      this._pendingHaptics.delete(actionKey);
     }
   }
 
@@ -4286,7 +4465,7 @@ class AisleFlowCard extends HTMLElement {
   }
 
   _isFullHeightActive() {
-    if (this._pickerPreviewMode || this._isInsideEditDialog()) {
+    if (this._pickerPreviewMode || this._editPreview || this._isInsideEditDialog()) {
       return false;
     }
 
@@ -4623,6 +4802,7 @@ class AisleFlowCard extends HTMLElement {
                   type="button"
                   class="icon-btn"
                   data-role="reorder-btn"
+                  data-haptic="light"
                   aria-label="Reorder Stores"
                   title="Reorder Stores"
                 >
@@ -4632,6 +4812,7 @@ class AisleFlowCard extends HTMLElement {
                   type="button"
                   class="icon-btn primary"
                   data-role="create-store-btn"
+                  data-haptic="light"
                   aria-label="Create Store List"
                   title="Create Store List"
                 >
@@ -4641,6 +4822,7 @@ class AisleFlowCard extends HTMLElement {
                   type="button"
                   class="icon-btn"
                   data-role="list-settings-btn"
+                  data-haptic="light"
                   aria-label="Store Settings"
                   title="Store Settings"
                   hidden
@@ -4651,6 +4833,7 @@ class AisleFlowCard extends HTMLElement {
                   type="button"
                   class="icon-btn settings-gear-btn"
                   data-role="settings-gear"
+                  data-haptic="light"
                   aria-label="Card Settings"
                   title="Root & Card Settings"
                 >
@@ -4671,7 +4854,7 @@ class AisleFlowCard extends HTMLElement {
         <section class="modal-sheet" data-role="modal-sheet" data-open="false" aria-modal="true">
           <div class="modal-header">
             <span class="modal-title" data-role="modal-title"></span>
-            <button type="button" class="action-btn" data-role="modal-close" aria-label="Close Modal">&times;</button>
+            <button type="button" class="action-btn" data-role="modal-close" data-haptic="light" aria-label="Close Modal">&times;</button>
           </div>
           <div class="modal-body" data-role="modal-body"></div>
         </section>
@@ -4680,7 +4863,7 @@ class AisleFlowCard extends HTMLElement {
         <aside class="settings-drawer" data-role="settings-drawer" data-open="false" aria-label="Root Settings Drawer">
           <div class="drawer-header">
             <span class="drawer-title" data-role="settings-drawer-title">Root & Card Settings</span>
-            <button type="button" class="action-btn" data-role="settings-close" aria-label="Close Settings">&times;</button>
+            <button type="button" class="action-btn" data-role="settings-close" data-haptic="light" aria-label="Close Settings">&times;</button>
           </div>
           <div class="drawer-body" data-role="drawer-body">
             <div data-role="user-prefs-mount"></div>
@@ -4693,7 +4876,7 @@ class AisleFlowCard extends HTMLElement {
         <aside class="settings-drawer" data-role="list-drawer" data-open="false" aria-label="Per-List Settings Drawer">
           <div class="drawer-header">
             <span class="drawer-title" data-role="list-drawer-title">Store Settings</span>
-            <button type="button" class="action-btn" data-role="list-drawer-close" aria-label="Close Store Settings">&times;</button>
+            <button type="button" class="action-btn" data-role="list-drawer-close" data-haptic="light" aria-label="Close Store Settings">&times;</button>
           </div>
           <div class="drawer-body" data-role="list-drawer-body"></div>
         </aside>
@@ -4714,6 +4897,7 @@ class AisleFlowCard extends HTMLElement {
               type="button"
               class="photo-lightbox-reset"
               data-role="photo-lightbox-reset"
+              data-haptic="light"
               aria-label="Reset zoom"
               hidden
             >
@@ -4723,6 +4907,7 @@ class AisleFlowCard extends HTMLElement {
               type="button"
               class="photo-lightbox-close"
               data-role="photo-lightbox-close"
+              data-haptic="light"
               aria-label="Close photo"
               title="Close"
             >
@@ -4743,10 +4928,16 @@ class AisleFlowCard extends HTMLElement {
       </div>
     `;
 
+    this._initHaptics();
+
     const mainScroll = this.shadowRoot.querySelector('[data-role="main-scroll"]');
     mainScroll.addEventListener(
       "scroll",
       () => {
+        if (this._itemHoldTimer) {
+          clearTimeout(this._itemHoldTimer);
+          this._itemHoldTimer = null;
+        }
         this._lastKnownScrollTop = mainScroll.scrollTop;
         this._saveUiSessionState();
       },
@@ -5066,6 +5257,7 @@ class AisleFlowCard extends HTMLElement {
                 state.tx = -(ev.clientX - cx) * 1.5;
                 state.ty = -(ev.clientY - cy) * 1.5;
               }
+              this._haptic("medium");
               applyTransform();
             } else {
               state.lastTapAt = now;
@@ -5288,6 +5480,7 @@ class AisleFlowCard extends HTMLElement {
     checkbox.type = "checkbox";
     checkbox.className = "pinkify-checkbox";
     checkbox.dataset.role = "pinkify-checkbox";
+    checkbox.dataset.haptic = "light";
     checkbox.setAttribute("aria-label", "Enable Pink-ify colorful theme for your account");
     checkbox.checked = Boolean(this._userPinkify);
     checkbox.addEventListener("change", () => {
@@ -5317,6 +5510,7 @@ class AisleFlowCard extends HTMLElement {
     lpCheckbox.type = "checkbox";
     lpCheckbox.className = "user-pref-checkbox";
     lpCheckbox.dataset.role = "show-last-purchased-checkbox";
+    lpCheckbox.dataset.haptic = "light";
     lpCheckbox.setAttribute("aria-label", "Show Last Purchased Date on List");
     lpCheckbox.checked = Boolean(this._userShowLastPurchasedOnList);
     lpCheckbox.addEventListener("change", () => {
@@ -5726,6 +5920,9 @@ class AisleFlowCard extends HTMLElement {
           });
         } catch (_) {}
       }
+      if (action === "checkout_store" && payload?.checkout_id) {
+        this._confirmPendingHaptic(`checkout:${payload.checkout_id}`, "success");
+      }
       return;
     }
 
@@ -5785,6 +5982,9 @@ class AisleFlowCard extends HTMLElement {
           });
           this._pendingOps.shift();
           writePendingOps(userId, this._pendingOps);
+          if (currentOp.action === "checkout_store" && currentOp.payload?.checkout_id) {
+            this._confirmPendingHaptic(`checkout:${currentOp.payload.checkout_id}`, "success");
+          }
           if (resp?.state) {
             latestServerState = resp.state;
           }
@@ -5793,6 +5993,9 @@ class AisleFlowCard extends HTMLElement {
           if (code === "unknown_command") {
             this._backendStatus = "unavailable";
             writeSandboxFallbackStore(this._storeData);
+            if (currentOp.action === "checkout_store" && currentOp.payload?.checkout_id) {
+              this._confirmPendingHaptic(`checkout:${currentOp.payload.checkout_id}`, "success");
+            }
             break;
           }
           if (
@@ -5802,6 +6005,10 @@ class AisleFlowCard extends HTMLElement {
           ) {
             this._pendingOps.shift();
             writePendingOps(userId, this._pendingOps);
+            if (currentOp.action === "checkout_store" && currentOp.payload?.checkout_id) {
+              this._clearPendingHaptic(`checkout:${currentOp.payload.checkout_id}`);
+            }
+            this._haptic("failure");
             shouldResyncFromServer = true;
             continue;
           }
@@ -5848,6 +6055,7 @@ class AisleFlowCard extends HTMLElement {
 
     const prevTitle = String(this._config.title ?? DEFAULT_CONFIG.title);
     const prevShowHeader = Boolean(this._config.show_header !== false);
+    const prevHaptics = Boolean(this._config.haptics !== false);
     const prevHeightMode = String(this._config.height_mode || "auto");
     const prevCardHeight = Number(this._config.card_height || DEFAULT_CONFIG.card_height);
     const prevCompact = Boolean(this._config.compact_density);
@@ -5884,6 +6092,7 @@ class AisleFlowCard extends HTMLElement {
     const framingChanged =
       String(this._config.title ?? DEFAULT_CONFIG.title) !== prevTitle ||
       Boolean(this._config.show_header !== false) !== prevShowHeader ||
+      Boolean(this._config.haptics !== false) !== prevHaptics ||
       String(this._config.height_mode || "auto") !== prevHeightMode ||
       Number(this._config.card_height || DEFAULT_CONFIG.card_height) !== prevCardHeight ||
       Boolean(this._config.compact_density) !== prevCompact;
@@ -6540,7 +6749,11 @@ class AisleFlowCard extends HTMLElement {
     decBtn.addEventListener("click", () => {
       const trimmed = input.value.trim();
       if (!/^\d+$/.test(trimmed)) return;
-      const next = Math.max(1, parseInt(trimmed, 10) - 1);
+      const prev = parseInt(trimmed, 10);
+      const next = Math.max(1, prev - 1);
+      if (next !== prev) {
+        this._haptic("selection");
+      }
       input.value = String(next);
       emit();
     });
@@ -6549,11 +6762,15 @@ class AisleFlowCard extends HTMLElement {
       const trimmed = input.value.trim();
       if (!/^\d+$/.test(trimmed)) return;
       const next = Math.max(1, parseInt(trimmed, 10) + 1);
+      this._haptic("selection");
       input.value = String(next);
       emit();
     });
 
     resetBtn.addEventListener("click", () => {
+      if (input.value.trim() !== "1") {
+        this._haptic("selection");
+      }
       input.value = "1";
       emit();
     });
@@ -6794,6 +7011,7 @@ class AisleFlowCard extends HTMLElement {
     }, timeoutMs);
 
     this._saveUiSessionState();
+    this._expectHapticConfirmation(`checkout:${checkoutId}`);
     this._dispatchStoreMutation("checkout_store", {
       store_id: store.id,
       item_ids: checkedItems.map((it) => it.id),
@@ -6883,6 +7101,7 @@ class AisleFlowCard extends HTMLElement {
     if (idx < 0 || targetIdx < 0 || targetIdx >= ordered.length) return;
     const [moved] = ordered.splice(idx, 1);
     ordered.splice(targetIdx, 0, moved);
+    this._haptic("selection");
     this._saveUserStoreOrder(ordered);
     this._renderActiveView();
   }
@@ -6895,6 +7114,7 @@ class AisleFlowCard extends HTMLElement {
     if (fromIdx < 0 || toIdx < 0) return;
     const [moved] = ordered.splice(fromIdx, 1);
     ordered.splice(toIdx, 0, moved);
+    this._haptic("selection");
     this._saveUserStoreOrder(ordered);
     this._renderActiveView();
   }
@@ -7115,7 +7335,11 @@ class AisleFlowCard extends HTMLElement {
       return match.checked ? "checked" : "unchecked";
     };
 
-    const commitChoice = ({ name, aisleId }) => {
+    const commitChoice = ({ name, aisleId }, ev = null) => {
+      if (!ev || !ev.__forgeHapticHandled) {
+        if (ev) ev.__forgeHapticHandled = true;
+        this._haptic("light");
+      }
       const qty = typeof getQuantity === "function" ? getQuantity() : undefined;
       this._activeLookupQuery = "";
       input.value = "";
@@ -7173,8 +7397,8 @@ class AisleFlowCard extends HTMLElement {
           main.appendChild(dupTag);
         }
 
-        row.addEventListener("click", () => {
-          commitChoice({ name: h.name, aisleId: h.aisle_id });
+        row.addEventListener("click", (ev) => {
+          commitChoice({ name: h.name, aisleId: h.aisle_id }, ev);
         });
 
         row.appendChild(main);
@@ -7182,6 +7406,7 @@ class AisleFlowCard extends HTMLElement {
           const delBtn = document.createElement("button");
           delBtn.type = "button";
           delBtn.className = "lookup-del-btn";
+          delBtn.dataset.haptic = "heavy";
           delBtn.title = "Delete from Household History";
           delBtn.setAttribute("aria-label", `Delete ${h.name} from history`);
           delBtn.textContent = "\u00d7";
@@ -7217,8 +7442,8 @@ class AisleFlowCard extends HTMLElement {
           main.appendChild(dupTag);
         }
 
-        row.addEventListener("click", () => {
-          commitChoice({ name: d.name, aisleId: d.aisle_id });
+        row.addEventListener("click", (ev) => {
+          commitChoice({ name: d.name, aisleId: d.aisle_id }, ev);
         });
 
         row.appendChild(main);
@@ -7258,10 +7483,11 @@ class AisleFlowCard extends HTMLElement {
       aisleSelect.addEventListener("change", (ev) => {
         ev.stopPropagation();
         selectedManualAisle = aisleSelect.value;
+        this._haptic("selection");
       });
 
-      manualRow.addEventListener("click", () => {
-        commitChoice({ name: manualText, aisleId: selectedManualAisle });
+      manualRow.addEventListener("click", (ev) => {
+        commitChoice({ name: manualText, aisleId: selectedManualAisle }, ev);
       });
 
       manualRow.append(manualMain, aisleSelect);
@@ -7282,7 +7508,7 @@ class AisleFlowCard extends HTMLElement {
     input.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" && input.value.trim()) {
         ev.preventDefault();
-        commitChoice({ name: input.value.trim(), aisleId: selectedManualAisle });
+        commitChoice({ name: input.value.trim(), aisleId: selectedManualAisle }, ev);
       }
     });
 
@@ -7440,6 +7666,7 @@ class AisleFlowCard extends HTMLElement {
         row.addEventListener("dragstart", (ev) => {
           draggedStoreId = store.id;
           row.classList.add("dragging");
+          this._haptic("medium");
           if (ev.dataTransfer) {
             ev.dataTransfer.effectAllowed = "move";
             ev.dataTransfer.setData("text/plain", store.id);
@@ -7527,10 +7754,13 @@ class AisleFlowCard extends HTMLElement {
         reorderWrap.append(handle, upBtn, downBtn);
         row.appendChild(reorderWrap);
       } else {
+        row.dataset.haptic = "light";
+
         const quickBtn = document.createElement("button");
         quickBtn.type = "button";
         quickBtn.className = "icon-btn";
         quickBtn.dataset.role = "quick-add-btn";
+        quickBtn.dataset.haptic = "light";
         quickBtn.setAttribute("aria-label", `Quick add to ${store.name}`);
         quickBtn.title = `Quick add to ${store.name}`;
         quickBtn.textContent = "+";
@@ -7576,6 +7806,7 @@ class AisleFlowCard extends HTMLElement {
     backBtn.type = "button";
     backBtn.className = "icon-btn";
     backBtn.dataset.role = "back-to-overview";
+    backBtn.dataset.haptic = "light";
     backBtn.setAttribute("aria-label", "Back to Store Overview");
     backBtn.textContent = "\u2039";
     backBtn.style.fontSize = "20px";
@@ -7672,6 +7903,7 @@ class AisleFlowCard extends HTMLElement {
         checkBtn.type = "button";
         checkBtn.className = "item-check-btn";
         checkBtn.dataset.role = "item-check-btn";
+        checkBtn.dataset.haptic = "light";
         checkBtn.setAttribute(
           "aria-label",
           `${item.checked ? "Uncheck" : "Check"} ${item.name}`
@@ -7741,6 +7973,7 @@ class AisleFlowCard extends HTMLElement {
           thumbBtn.type = "button";
           thumbBtn.className = "item-thumb-btn";
           thumbBtn.dataset.role = "item-thumb-btn";
+          thumbBtn.dataset.haptic = "light";
           thumbBtn.setAttribute("aria-label", `View photo of ${item.name}`);
           thumbBtn.title = `View photo of ${item.name}`;
 
@@ -7766,6 +7999,7 @@ class AisleFlowCard extends HTMLElement {
         editBtn.type = "button";
         editBtn.className = "item-edit-btn";
         editBtn.dataset.role = "item-edit-btn";
+        editBtn.dataset.haptic = "light";
         editBtn.setAttribute("aria-label", `Edit ${item.name}`);
         editBtn.title = `Edit ${item.name}`;
 
@@ -7782,7 +8016,19 @@ class AisleFlowCard extends HTMLElement {
 
         trailing.appendChild(editBtn);
 
-        row.addEventListener("click", (ev) => {
+        let holdTriggered = false;
+        let holdStartX = 0;
+        let holdStartY = 0;
+        const cancelItemHold = () => {
+          if (this._itemHoldTimer) {
+            clearTimeout(this._itemHoldTimer);
+            this._itemHoldTimer = null;
+          }
+        };
+
+        row.addEventListener("pointerdown", (ev) => {
+          holdTriggered = false;
+          if (ev.button !== undefined && ev.button !== 0) return;
           if (
             ev.target &&
             typeof ev.target.closest === "function" &&
@@ -7791,6 +8037,47 @@ class AisleFlowCard extends HTMLElement {
             )
           ) {
             return;
+          }
+          holdStartX = ev.clientX;
+          holdStartY = ev.clientY;
+          cancelItemHold();
+          this._itemHoldTimer = setTimeout(() => {
+            this._itemHoldTimer = null;
+            holdTriggered = true;
+            this._haptic("medium");
+            this._openItemEditModal(store.id, item.id);
+          }, HAPTIC_LONG_PRESS_MS);
+        });
+
+        row.addEventListener("pointermove", (ev) => {
+          if (!this._itemHoldTimer) return;
+          if (Math.hypot(ev.clientX - holdStartX, ev.clientY - holdStartY) > 8) {
+            cancelItemHold();
+          }
+        });
+        row.addEventListener("pointerup", cancelItemHold);
+        row.addEventListener("pointercancel", cancelItemHold);
+        row.addEventListener("pointerleave", cancelItemHold);
+
+        row.addEventListener("click", (ev) => {
+          if (holdTriggered) {
+            holdTriggered = false;
+            ev.preventDefault();
+            ev.stopPropagation();
+            return;
+          }
+          if (
+            ev.target &&
+            typeof ev.target.closest === "function" &&
+            ev.target.closest(
+              ".item-trailing, .item-thumb-btn, .item-edit-btn, .item-check-btn"
+            )
+          ) {
+            return;
+          }
+          if (!ev.__forgeHapticHandled) {
+            ev.__forgeHapticHandled = true;
+            this._haptic("light");
           }
           this._toggleItemChecked(store, item.id);
         });
@@ -7825,6 +8112,7 @@ class AisleFlowCard extends HTMLElement {
       undoBtn.type = "button";
       undoBtn.className = "undo-btn";
       undoBtn.dataset.role = "undo-checkout-btn";
+      undoBtn.dataset.haptic = "light";
       undoBtn.textContent = "Undo";
       undoBtn.addEventListener("click", () => {
         this._undoLastCheckout();
@@ -7942,7 +8230,11 @@ class AisleFlowCard extends HTMLElement {
       haPicker.addEventListener("value-changed", (ev) => {
         const nextVal = ev.detail?.value;
         if (typeof nextVal === "string" && nextVal.trim()) {
-          currentIcon = nextVal.trim();
+          const trimmed = nextVal.trim();
+          if (trimmed !== currentIcon) {
+            this._haptic("selection");
+          }
+          currentIcon = trimmed;
           textInput.value = currentIcon;
           syncGridSelection();
           onSelectIcon(currentIcon);
@@ -7964,6 +8256,7 @@ class AisleFlowCard extends HTMLElement {
       btn.type = "button";
       btn.className = "icon-preset-btn";
       btn.dataset.icon = preset;
+      btn.dataset.haptic = "light";
       btn.title = preset;
       btn.appendChild(createMdiIconElement(preset, 19));
       btn.addEventListener("click", () => {
@@ -8010,6 +8303,7 @@ class AisleFlowCard extends HTMLElement {
         const cancelBtn = document.createElement("button");
         cancelBtn.type = "button";
         cancelBtn.className = "action-btn";
+        cancelBtn.dataset.haptic = "light";
         cancelBtn.textContent = "Cancel";
         cancelBtn.addEventListener("click", () => this._closeModal());
 
@@ -8019,7 +8313,12 @@ class AisleFlowCard extends HTMLElement {
         createBtn.textContent = "Create List";
         createBtn.addEventListener("click", () => {
           const clean = storeName.trim();
-          if (!clean || this._isListCreationLocked()) return;
+          if (!clean || this._isListCreationLocked()) {
+            this._haptic("warning");
+            nameInput.focus();
+            return;
+          }
+          this._haptic("light");
           const newStore = normalizeStoreList({
             id: generateEntityId("store"),
             name: clean,
@@ -8163,6 +8462,9 @@ class AisleFlowCard extends HTMLElement {
         if (aisle.id === item.aisle_id) opt.selected = true;
         aisleSelect.appendChild(opt);
       }
+      aisleSelect.addEventListener("change", () => {
+        this._haptic("selection");
+      });
       aisleGroup.append(aisleLabel, aisleSelect);
 
       const photoGroup = document.createElement("div");
@@ -8189,6 +8491,7 @@ class AisleFlowCard extends HTMLElement {
       previewImg.addEventListener("click", (ev) => {
         ev.stopPropagation();
         if (draftImage?.url) {
+          this._haptic("light");
           this._openPhotoLightbox({
             name: nameInput.value.trim() || item.name,
             image: draftImage,
@@ -8204,12 +8507,14 @@ class AisleFlowCard extends HTMLElement {
       const uploadBtn = document.createElement("button");
       uploadBtn.type = "button";
       uploadBtn.className = "action-btn";
+      uploadBtn.dataset.haptic = "light";
       uploadBtn.textContent = draftImage ? "Change Photo" : "Upload Photo";
       uploadBtn.addEventListener("click", () => fileInput.click());
 
       const removePhotoBtn = document.createElement("button");
       removePhotoBtn.type = "button";
       removePhotoBtn.className = "action-btn danger";
+      removePhotoBtn.dataset.haptic = "heavy";
       removePhotoBtn.textContent = "Remove";
       removePhotoBtn.hidden = !draftImage;
       removePhotoBtn.addEventListener("click", () => {
@@ -8224,6 +8529,7 @@ class AisleFlowCard extends HTMLElement {
         if (!file) return;
         uploadBtn.textContent = "Compressing...";
         uploadBtn.disabled = true;
+        this._expectHapticConfirmation("photo_upload");
         try {
           draftImage = await this._uploadItemImage(file);
           const nextPreviewSrc = this._resolveImageDisplayUrl(draftImage);
@@ -8233,7 +8539,10 @@ class AisleFlowCard extends HTMLElement {
           }
           removePhotoBtn.hidden = false;
           uploadBtn.textContent = "Change Photo";
+          this._confirmPendingHaptic("photo_upload", "success");
         } catch (_) {
+          this._clearPendingHaptic("photo_upload");
+          this._haptic("failure");
           uploadBtn.textContent = "Upload Failed";
         } finally {
           uploadBtn.disabled = false;
@@ -8252,6 +8561,7 @@ class AisleFlowCard extends HTMLElement {
       const deleteBtn = document.createElement("button");
       deleteBtn.type = "button";
       deleteBtn.className = "action-btn danger";
+      deleteBtn.dataset.haptic = "heavy";
       deleteBtn.textContent = "Delete Item";
       deleteBtn.addEventListener("click", () => {
         store.items = store.items.filter((it) => it.id !== item.id);
@@ -8272,7 +8582,12 @@ class AisleFlowCard extends HTMLElement {
       saveBtn.textContent = "Save Item";
       saveBtn.addEventListener("click", () => {
         const cleanName = nameInput.value.trim();
-        if (!cleanName) return;
+        if (!cleanName) {
+          this._haptic("warning");
+          nameInput.focus();
+          return;
+        }
+        this._haptic("light");
         item.name = cleanName;
         item.quantity = qtyCtrl.getValue();
         item.description = descInput.value.trim();
@@ -8339,9 +8654,11 @@ class AisleFlowCard extends HTMLElement {
         leaveBtn.addEventListener("click", () => {
           if (!confirmLeave) {
             confirmLeave = true;
+            this._haptic("warning");
             leaveBtn.textContent = "Tap Again to Confirm Leave";
             return;
           }
+          this._haptic("heavy");
           const uid = this._getCurrentUserId();
           store.shared_user_ids = store.shared_user_ids.filter((id) => id !== uid);
           this._activeStoreId = null;
@@ -8422,6 +8739,7 @@ class AisleFlowCard extends HTMLElement {
 
         const cb = document.createElement("input");
         cb.type = "checkbox";
+        cb.dataset.haptic = "light";
         cb.checked = store.shared_user_ids.includes(user.id);
         cb.addEventListener("change", () => {
           if (!store.owner_id && myId !== "local_user") {
@@ -8467,7 +8785,12 @@ class AisleFlowCard extends HTMLElement {
       uidBtn.textContent = "Toggle";
       uidBtn.addEventListener("click", () => {
         const targetUid = uidInput.value.trim();
-        if (!targetUid) return;
+        if (!targetUid) {
+          this._haptic("warning");
+          uidInput.focus();
+          return;
+        }
+        this._haptic("light");
         if (!store.owner_id && myId !== "local_user") {
           store.owner_id = myId;
           store.owner_name = this._getCurrentUserName();
@@ -8515,17 +8838,23 @@ class AisleFlowCard extends HTMLElement {
 
     const submitNewCustomAisle = () => {
       const clean = addAisleInput.value.trim().replace(/\s+/g, " ");
-      if (!clean) return;
+      if (!clean) {
+        this._haptic("warning");
+        addAisleInput.focus();
+        return;
+      }
       const lower = clean.toLowerCase();
       const duplicate = [...store.visible_aisles, ...store.hidden_aisles].some(
         (a) => a.name.trim().replace(/\s+/g, " ").toLowerCase() === lower
       );
       if (duplicate) {
+        this._haptic("warning");
         noticeBanner.hidden = false;
         noticeBanner.textContent = `Aisle "${clean}" already exists on this store.`;
         addAisleInput.focus();
         return;
       }
+      this._haptic("light");
       const customAisle = {
         id: generateEntityId("aisle"),
         name: clean,
@@ -8587,6 +8916,7 @@ class AisleFlowCard extends HTMLElement {
       const saveEdit = () => {
         const res = this._renameCustomAisle(store, aisle.id, renameInput.value);
         if (!res.ok) {
+          this._haptic("warning");
           errEl.hidden = false;
           errEl.textContent =
             res.reason === "duplicate"
@@ -8597,6 +8927,7 @@ class AisleFlowCard extends HTMLElement {
           renameInput.focus();
           return;
         }
+        this._haptic("light");
         this._editingAisleId = null;
         if (res.unchanged || !this._listDrawerOpen) {
           this._renderListDrawer();
@@ -8607,6 +8938,7 @@ class AisleFlowCard extends HTMLElement {
       cancelBtn.type = "button";
       cancelBtn.className = "action-btn";
       cancelBtn.dataset.role = "aisle-rename-cancel";
+      cancelBtn.dataset.haptic = "light";
       cancelBtn.textContent = "Cancel";
       cancelBtn.addEventListener("click", (ev) => {
         ev.stopPropagation();
@@ -8811,6 +9143,7 @@ class AisleFlowCard extends HTMLElement {
       const nextIdx = computeTargetIndex(dragState.fromIdx, ev.clientY, hoveredRow);
       if (nextIdx !== dragState.targetIdx) {
         dragState.targetIdx = nextIdx;
+        this._haptic("selection");
         applyLiveShifts(dragState.fromIdx, nextIdx);
       }
     };
@@ -8878,6 +9211,7 @@ class AisleFlowCard extends HTMLElement {
             ev.preventDefault();
             return;
           }
+          this._haptic("medium");
           const rafId =
             typeof window !== "undefined" && typeof window.requestAnimationFrame === "function"
               ? window.requestAnimationFrame(() => {
@@ -8911,6 +9245,7 @@ class AisleFlowCard extends HTMLElement {
           if (ev.pointerType === "mouse") return;
           ev.preventDefault();
           ev.stopPropagation();
+          this._haptic("medium");
 
           const wrapRect = visibleWrap.getBoundingClientRect();
           const rowRect = row.getBoundingClientRect();
@@ -8956,6 +9291,7 @@ class AisleFlowCard extends HTMLElement {
           const nextIdx = computeTargetIndex(dragState.fromIdx, probeClientY, null);
           if (nextIdx !== dragState.targetIdx) {
             dragState.targetIdx = nextIdx;
+            this._haptic("selection");
             applyLiveShifts(dragState.fromIdx, nextIdx);
           }
         });
@@ -8988,6 +9324,7 @@ class AisleFlowCard extends HTMLElement {
         editAisleBtn.type = "button";
         editAisleBtn.className = "mini-step-btn";
         editAisleBtn.dataset.role = "edit-aisle-btn";
+        editAisleBtn.dataset.haptic = "light";
         editAisleBtn.title = `Rename ${aisle.name}`;
         editAisleBtn.setAttribute("aria-label", `Edit ${aisle.name}`);
         editAisleBtn.textContent = "\u270e";
@@ -9008,6 +9345,7 @@ class AisleFlowCard extends HTMLElement {
       upBtn.addEventListener("click", () => {
         const [moved] = store.visible_aisles.splice(idx, 1);
         store.visible_aisles.splice(idx - 1, 0, moved);
+        this._haptic("selection");
         this._dispatchStoreMutation("reorder_aisles", {
           store_id: store.id,
           aisle_ids: store.visible_aisles.map((a) => a.id),
@@ -9027,6 +9365,7 @@ class AisleFlowCard extends HTMLElement {
       downBtn.addEventListener("click", () => {
         const [moved] = store.visible_aisles.splice(idx, 1);
         store.visible_aisles.splice(idx + 1, 0, moved);
+        this._haptic("selection");
         this._dispatchStoreMutation("reorder_aisles", {
           store_id: store.id,
           aisle_ids: store.visible_aisles.map((a) => a.id),
@@ -9043,6 +9382,7 @@ class AisleFlowCard extends HTMLElement {
         const hideBtn = document.createElement("button");
         hideBtn.type = "button";
         hideBtn.className = "mini-step-btn";
+        hideBtn.dataset.haptic = "light";
         hideBtn.style.padding = "0 8px";
         hideBtn.textContent = "Hide";
         hideBtn.addEventListener("click", () => {
@@ -9072,6 +9412,7 @@ class AisleFlowCard extends HTMLElement {
       details.open = true;
       const summary = document.createElement("summary");
       summary.className = "field-label";
+      summary.dataset.haptic = "light";
       summary.style.cursor = "pointer";
       summary.textContent = `Hidden Aisles (${store.hidden_aisles.length})`;
       details.appendChild(summary);
@@ -9104,6 +9445,7 @@ class AisleFlowCard extends HTMLElement {
           editHiddenBtn.type = "button";
           editHiddenBtn.className = "mini-step-btn";
           editHiddenBtn.dataset.role = "edit-aisle-btn";
+          editHiddenBtn.dataset.haptic = "light";
           editHiddenBtn.title = `Rename ${hAisle.name}`;
           editHiddenBtn.setAttribute("aria-label", `Edit ${hAisle.name}`);
           editHiddenBtn.textContent = "\u270e";
@@ -9118,6 +9460,7 @@ class AisleFlowCard extends HTMLElement {
         const restoreBtn = document.createElement("button");
         restoreBtn.type = "button";
         restoreBtn.className = "mini-step-btn";
+        restoreBtn.dataset.haptic = "light";
         restoreBtn.style.padding = "0 8px";
         restoreBtn.textContent = "Restore";
         restoreBtn.addEventListener("click", () => {
@@ -9132,6 +9475,7 @@ class AisleFlowCard extends HTMLElement {
           const delAisleBtn = document.createElement("button");
           delAisleBtn.type = "button";
           delAisleBtn.className = "mini-step-btn";
+          delAisleBtn.dataset.haptic = "heavy";
           delAisleBtn.style.cssText = "padding:0 8px;color:var(--al-danger);";
           delAisleBtn.textContent = "Delete";
           delAisleBtn.addEventListener("click", () => {
@@ -9158,9 +9502,11 @@ class AisleFlowCard extends HTMLElement {
     deleteStoreBtn.addEventListener("click", () => {
       if (!confirmDelete) {
         confirmDelete = true;
+        this._haptic("warning");
         deleteStoreBtn.textContent = "Tap Again to Permanently Delete";
         return;
       }
+      this._haptic("heavy");
       const imgIds = store.items
         .map((it) => it.image?.image_id)
         .filter(Boolean);
@@ -9251,6 +9597,9 @@ class AisleFlowCard extends HTMLElement {
             if (dAisle.id === entry.default_aisle_id) opt.selected = true;
             aSelect.appendChild(opt);
           }
+          aSelect.addEventListener("change", () => {
+            this._haptic("selection");
+          });
 
           const dInput = document.createElement("input");
           dInput.type = "text";
@@ -9264,6 +9613,7 @@ class AisleFlowCard extends HTMLElement {
           const cancelBtn = document.createElement("button");
           cancelBtn.type = "button";
           cancelBtn.className = "action-btn";
+          cancelBtn.dataset.haptic = "light";
           cancelBtn.textContent = "Cancel";
           cancelBtn.addEventListener("click", () => {
             this._editingHistoryKey = null;
@@ -9277,7 +9627,12 @@ class AisleFlowCard extends HTMLElement {
           saveBtn.addEventListener("click", () => {
             if (this._isGlobalHistoryLocked()) return;
             const clean = nInput.value.trim();
-            if (!clean) return;
+            if (!clean) {
+              this._haptic("warning");
+              nInput.focus();
+              return;
+            }
+            this._haptic("light");
             const origKey = entry.key;
             const nextKey = normalizeItemKey(clean);
             if (nextKey && nextKey !== origKey) {
@@ -9346,6 +9701,7 @@ class AisleFlowCard extends HTMLElement {
         const editBtn = document.createElement("button");
         editBtn.type = "button";
         editBtn.className = "mini-step-btn";
+        editBtn.dataset.haptic = "light";
         editBtn.textContent = "\u270e";
         editBtn.title = "Edit History Entry";
         editBtn.addEventListener("click", () => {
@@ -9357,6 +9713,7 @@ class AisleFlowCard extends HTMLElement {
         const delBtn = document.createElement("button");
         delBtn.type = "button";
         delBtn.className = "mini-step-btn";
+        delBtn.dataset.haptic = "heavy";
         delBtn.style.color = "var(--al-danger)";
         delBtn.textContent = "\u00d7";
         delBtn.title = "Delete History Entry";

@@ -4,6 +4,12 @@ All notable changes to **Aisle Flow** (`aisle-flow` / `custom_components/aisle_f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.6] - 2026-12-15
+
+### Added
+- Single-file **Home Assistant Companion App Haptics** (`window` `CustomEvent("haptic")`, zero audio) across all 7 native tactile intents (`light`, `medium`, `heavy`, `selection`, `warning`, `success`, `failure`) in both `<aisle-flow>` and `<aisle-flow-history>`.
+- `haptics` (`Haptic Feedback`, default `true`) toggle in `<aisle-flow-editor>` and `<aisle-flow-history-editor>`, persisted in `.storage/aisle_flow` `card_settings`, with zero passive buzzes on initial mount, `set hass()`, or remote household broadcasts.
+
 ## [2.0.5] - 2026-12-08
 
 ### Added

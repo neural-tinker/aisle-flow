@@ -1,10 +1,11 @@
 <!doctype html>
+<!-- forge-custom-sandbox -->
 <html lang="en" data-ha-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Aisle Flow — Interactive Home Assistant Sandbox</title>
-  <meta name="description" content="Interactive static GitHub Pages sandbox for Aisle Flow (v2.0.5) with in-memory Home Assistant entities and simulated backend." />
+  <meta name="description" content="Interactive static GitHub Pages sandbox for Aisle Flow (v2.0.6) with offline household grocery sync, aisle_flow.add_item service simulator, and Companion App Haptics log." />
   <style>
     :root,
     html[data-ha-theme="light"] {
@@ -499,7 +500,7 @@
       <span class="sbx-brand-icon" id="sbx-brand-icon" aria-hidden="true">HA</span>
       <div class="sbx-title-wrap">
         <h1 class="sbx-title" id="sbx-title">Aisle Flow</h1>
-        <span class="sbx-pill" id="sbx-version-pill">v2.0.5</span>
+        <span class="sbx-pill" id="sbx-version-pill">v2.0.6</span>
         <span class="sbx-pill" id="sbx-mode-pill" data-kind="integration">Static HA Sandbox</span>
       </div>
     </div>
@@ -569,13 +570,13 @@
     <aside class="sbx-sidebar" aria-label="Simulated Home Assistant Environment">
       <div class="sbx-tabs" role="tablist">
         <button type="button" class="sbx-tab" role="tab" data-tab="entities" aria-selected="true">
-          Fake Entities (5)
+          Household &amp; Services
         </button>
         <button type="button" class="sbx-tab" role="tab" data-tab="backend" aria-selected="false" id="sbx-backend-tab-btn">
           Backend &amp; Config
         </button>
         <button type="button" class="sbx-tab" role="tab" data-tab="logs" aria-selected="false">
-          Call Log
+          Call &amp; Haptics Log
         </button>
       </div>
 
@@ -585,7 +586,7 @@
 
       <div class="sbx-tab-panel" data-panel="logs" data-active="false">
         <div class="sbx-field-row">
-          <span>In-memory `hass` &amp; Python API calls</span>
+          <span>In-memory `aisle_flow` WS, service &amp; haptic events</span>
           <button type="button" class="sbx-chip" id="sbx-clear-log-btn">Clear</button>
         </div>
         <div class="sbx-log-list" id="sbx-log-list"></div>
