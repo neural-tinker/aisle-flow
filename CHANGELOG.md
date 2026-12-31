@@ -4,6 +4,15 @@ All notable changes to **Aisle Flow** (`aisle-flow` / `custom_components/aisle_f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.8] - 2026-12-31
+
+### Changed
+- **Pre-Checkout Starred Items Left Confirmation Gate:** Pressing **Checkout** while unchecked session-starred items remain on the list now intercepts checkout *before* mutating list state and opens a concise Top-Layer `<dialog>` confirmation prompt (`"Not checked off yet. Checkout anyway?"` + inline `✓ Checkout (keep on list) · ✕ Cancel` cues)—allowing shoppers to confirm checkout via `mdi:check` (keeping starred items on the list), cancel via `mdi:close` / `Escape` / backdrop tap, tap any starred row to cancel and jump directly to its aisle, or clear stars via `mdi:dots-horizontal` → **Unstar Remaining**.
+- **Edit Item Top-Right Header Star Toggle:** Replaced the full-width `"Star for this trip"` card inside the **Edit Item** modal body with a zero-body-footprint unboxed ghost star toggle button (`mdi:star-outline` / amber `mdi:star`) in the top-right modal header next to `mdi:dots-horizontal` and `mdi:check` (`MODAL-*`).
+
+### Fixed
+- **Dynamic `<ha-icon>` Path Refresh:** Updated `hydrateFallbackHaIcons` to refresh `<svg><path d="..."/></svg>` dynamically whenever an `<ha-icon>` element's `icon` attribute toggles in place (such as switching `mdi:star-outline` ↔ `mdi:star`).
+
 ## [2.0.7] - 2026-12-31
 
 ### Added
