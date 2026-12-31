@@ -1,6 +1,6 @@
 /*!
  * Aisle Flow (aisle-flow)
- * @version 2.0.8
+ * @version 2.0.9
  * @author neural-tinker
  * @license MIT
  * Copyright (c) 2026 neural-tinker
@@ -10,7 +10,7 @@
 const CARD_TAG = "aisle-flow";
 const EDITOR_TAG = `${CARD_TAG}-editor`;
 const CARD_TITLE = "Aisle Flow";
-const CARD_VERSION = "2.0.8";
+const CARD_VERSION = "2.0.9";
 const CARD_DESCRIPTION =
   "Multi-store shared grocery list card with custom aisles, offline staple lookup, household history, and real-time household sync.";
 const CARD_PREFIX = "aisle_flow";
@@ -270,6 +270,10 @@ const MDI_SVG_PATHS = Object.freeze({
     "m12 15.39-3.76 2.27.99-4.28-3.32-2.88 4.38-.37L12 6.09l1.71 4.04 4.38.37-3.32 2.88.99 4.28M22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.64-7.03L22 9.24Z",
   "mdi:star-off-outline":
     "M20.84 22.73 15.92 17.81 12 15.45 8.24 17.72l1-4.28-3.33-2.88 2.13-.19L1.11 3.44 2.39 2.16l19.73 19.73-1.28.84M22 9.24l-7.19-.61L12 2 9.86 7.05l2.14 2.14.29-.69 1.71 4.04 4.38.37-2.61 2.26 1.46 1.46L22 9.24Z",
+  "mdi:alert-outline":
+    "M12 2 1 21h22M12 6l7.53 13H4.47M11 10v4h2v-4m-2 6v2h2v-2Z",
+  "mdi:alert":
+    "M13 14h-2V9h2m0 9h-2v-2h2M1 21h22L12 2 1 21Z",
   "mdi:close":
     "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41Z",
   "mdi:check":
@@ -3581,7 +3585,8 @@ const CARD_STYLES = `
   .ha-modal-confirm-btn:focus-visible,
   .ha-modal-menu-item:focus-visible,
   .item-star-btn:focus-visible,
-  .starred-remain-item:focus-visible {
+  .starred-remain-item:focus-visible,
+  .checkout-btn:focus-visible {
     outline: 2px solid var(--primary-color, #03a9f4);
     outline-offset: 2px;
   }
@@ -3647,26 +3652,28 @@ const CARD_STYLES = `
   /* Pre-Checkout Unchecked Starred Items Confirmation */
   .starred-remain-notice {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 10px;
-    padding: 10px 12px;
+    padding: 11px 13px;
     border-radius: 10px;
-    border-inline-start: 3px solid var(--warning-color, #ffa600);
-    background: color-mix(in srgb, var(--warning-color, #ffa600) 12%, var(--secondary-background-color, #f5f5f5));
+    border: 1px solid color-mix(in srgb, var(--error-color, #db4437) 26%, var(--divider-color, rgba(0, 0, 0, 0.12)));
+    border-inline-start: 3px solid var(--error-color, #db4437);
+    background: var(--secondary-background-color, #f5f5f5);
+    background: color-mix(in srgb, var(--error-color, #db4437) 12%, var(--secondary-background-color, #f5f5f5));
     color: var(--primary-text-color, #212121);
-    font-size: 13px;
+    font-size: 13.5px;
     line-height: 1.35;
   }
   .starred-remain-notice-icon {
-    color: var(--warning-color, #ffa600);
+    color: var(--error-color, #db4437);
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
-    margin-top: 2px;
   }
   .starred-remain-notice-body {
     display: flex;
     flex-direction: column;
-    gap: 4px;
     min-width: 0;
     flex: 1;
   }
@@ -3674,29 +3681,6 @@ const CARD_STYLES = `
     font-size: 13.5px;
     font-weight: 600;
     color: var(--primary-text-color, #212121);
-  }
-  .starred-remain-notice-hints {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 10px;
-    font-size: 12px;
-    color: var(--secondary-text-color, #727272);
-  }
-  .starred-remain-hint-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-  .starred-remain-hint-icon {
-    display: inline-flex;
-    flex-shrink: 0;
-  }
-  .starred-remain-hint-icon[data-kind="confirm"] {
-    color: var(--primary-color, #03a9f4);
-  }
-  .starred-remain-hint-icon[data-kind="cancel"] {
-    color: var(--secondary-text-color, #727272);
   }
   .starred-remain-list {
     display: flex;
@@ -4485,6 +4469,11 @@ const CARD_STYLES = `
   :host([data-pinkify="true"]) .checkout-btn:not(:disabled) {
     background: linear-gradient(135deg, #10b981 0%, #14b8a6 52%, #06b6d4 100%);
     box-shadow: 0 4px 14px rgba(16, 185, 129, 0.28);
+  }
+  :host([data-pinkify="true"]) .starred-remain-notice {
+    background: rgba(220, 38, 38, 0.09);
+    border-color: rgba(220, 38, 38, 0.26);
+    border-inline-start-color: var(--error-color, #dc2626);
   }
   :host([data-pinkify="true"]) .drawer-header {
     background: linear-gradient(90deg, #ffe4f1 0%, #fae8ff 65%, #ffedd5 100%);
@@ -9126,30 +9115,12 @@ class AisleFlowCard extends HTMLElement {
     }
 
     const checkedCount = store.items.filter((it) => it.checked).length;
-    const checkoutBtn = document.createElement("button");
-    checkoutBtn.type = "button";
-    checkoutBtn.className = "checkout-btn";
-    checkoutBtn.dataset.role = "checkout-btn";
-    checkoutBtn.disabled = checkedCount === 0;
-    checkoutBtn.setAttribute("aria-disabled", String(checkedCount === 0));
-
-    checkoutBtn.appendChild(createMdiIconElement("mdi:cart-check", 20));
-    const checkoutLabel = document.createElement("span");
-    checkoutLabel.dataset.role = "checkout-label";
-    if (checkedCount > 0) {
-      checkoutLabel.textContent =
-        uncheckedStarredCount > 0
-          ? `Checkout (${checkedCount}) \u00b7 \u2605 ${uncheckedStarredCount} starred left`
-          : `Checkout (${checkedCount})`;
-    } else {
-      checkoutLabel.textContent = "Checkout";
-    }
-    checkoutBtn.appendChild(checkoutLabel);
-
-    checkoutBtn.addEventListener("click", () => {
-      if (checkedCount > 0) {
-        this._checkoutStore(store);
-      }
+    const checkoutBtn = this._createCheckoutButton({
+      checkedCount,
+      uncheckedStarredCount,
+      role: "checkout-btn",
+      labelRole: "checkout-label",
+      onClick: () => this._checkoutStore(store),
     });
 
     storeFooter.appendChild(checkoutBtn);
@@ -9805,6 +9776,44 @@ class AisleFlowCard extends HTMLElement {
     );
   }
 
+  _createCheckoutButton({
+    checkedCount = 0,
+    uncheckedStarredCount = 0,
+    role = "checkout-btn",
+    labelRole = "checkout-label",
+    onClick = null,
+  } = {}) {
+    const checkoutBtn = document.createElement("button");
+    checkoutBtn.type = "button";
+    checkoutBtn.className = "checkout-btn";
+    checkoutBtn.dataset.role = role;
+    const isDisabled = checkedCount <= 0;
+    checkoutBtn.disabled = isDisabled;
+    checkoutBtn.setAttribute("aria-disabled", String(isDisabled));
+
+    checkoutBtn.appendChild(createMdiIconElement("mdi:cart-check", 20));
+    const checkoutLabel = document.createElement("span");
+    checkoutLabel.dataset.role = labelRole;
+    if (checkedCount > 0) {
+      checkoutLabel.textContent =
+        uncheckedStarredCount > 0
+          ? `Checkout (${checkedCount}) \u00b7 \u2605 ${uncheckedStarredCount} starred left`
+          : `Checkout (${checkedCount})`;
+    } else {
+      checkoutLabel.textContent = "Checkout";
+    }
+    checkoutBtn.appendChild(checkoutLabel);
+
+    if (typeof onClick === "function") {
+      checkoutBtn.addEventListener("click", () => {
+        if (checkedCount > 0) {
+          onClick();
+        }
+      });
+    }
+    return checkoutBtn;
+  }
+
   _openRemainingStarredModal(storeId) {
     return this._openStarredCheckoutConfirmModal(storeId);
   }
@@ -9853,7 +9862,8 @@ class AisleFlowCard extends HTMLElement {
 
         const noticeIcon = document.createElement("span");
         noticeIcon.className = "starred-remain-notice-icon";
-        noticeIcon.appendChild(createMdiIconElement("mdi:star", 18));
+        noticeIcon.setAttribute("aria-hidden", "true");
+        noticeIcon.appendChild(createMdiIconElement("mdi:alert-outline", 20));
 
         const noticeBody = document.createElement("div");
         noticeBody.className = "starred-remain-notice-body";
@@ -9863,37 +9873,23 @@ class AisleFlowCard extends HTMLElement {
         noticeLead.dataset.role = "starred-remain-lead";
         noticeLead.textContent = "Not checked off yet. Checkout anyway?";
 
-        const noticeHints = document.createElement("div");
-        noticeHints.className = "starred-remain-notice-hints";
-        noticeHints.dataset.role = "starred-remain-hints";
-
-        const confirmChip = document.createElement("span");
-        confirmChip.className = "starred-remain-hint-chip";
-        const confirmIcon = document.createElement("span");
-        confirmIcon.className = "starred-remain-hint-icon";
-        confirmIcon.dataset.kind = "confirm";
-        confirmIcon.appendChild(createMdiIconElement("mdi:check", 14));
-        const confirmText = document.createElement("span");
-        confirmText.textContent = "Checkout (keep on list)";
-        confirmChip.append(confirmIcon, confirmText);
-
-        const sepText = document.createElement("span");
-        sepText.setAttribute("aria-hidden", "true");
-        sepText.textContent = "\u00b7";
-
-        const cancelChip = document.createElement("span");
-        cancelChip.className = "starred-remain-hint-chip";
-        const cancelIcon = document.createElement("span");
-        cancelIcon.className = "starred-remain-hint-icon";
-        cancelIcon.dataset.kind = "cancel";
-        cancelIcon.appendChild(createMdiIconElement("mdi:close", 14));
-        const cancelText = document.createElement("span");
-        cancelText.textContent = "Cancel";
-        cancelChip.append(cancelIcon, cancelText);
-
-        noticeHints.append(confirmChip, sepText, cancelChip);
-        noticeBody.append(noticeLead, noticeHints);
+        noticeBody.appendChild(noticeLead);
         notice.append(noticeIcon, noticeBody);
+
+        const confirmCheckoutBtn = this._createCheckoutButton({
+          checkedCount,
+          uncheckedStarredCount: remaining.length,
+          role: "starred-confirm-checkout-btn",
+          labelRole: "starred-confirm-checkout-label",
+          onClick: () => {
+            const latestStore = this._getStoreById(store.id);
+            if (!latestStore) {
+              this._closeModal();
+              return;
+            }
+            this._executeCheckoutStore(latestStore);
+          },
+        });
 
         const listEl = document.createElement("div");
         listEl.className = "starred-remain-list";
@@ -9909,12 +9905,14 @@ class AisleFlowCard extends HTMLElement {
           itemBtn.dataset.role = "starred-remain-item";
           itemBtn.dataset.itemId = item.id;
           itemBtn.dataset.haptic = "light";
+          itemBtn.title = "Jump to item and cancel checkout";
 
           const left = document.createElement("div");
           left.className = "starred-remain-item-left";
 
           const starSpan = document.createElement("span");
           starSpan.className = "starred-remain-star";
+          starSpan.setAttribute("aria-hidden", "true");
           starSpan.appendChild(createMdiIconElement("mdi:star", 18));
 
           const meta = document.createElement("div");
@@ -9962,15 +9960,13 @@ class AisleFlowCard extends HTMLElement {
           listEl.appendChild(itemBtn);
         }
 
-        body.append(notice, listEl);
+        body.append(notice, confirmCheckoutBtn, listEl);
       },
       {
         kind: "starred-checkout-confirm",
-        modalKind: "form",
+        modalKind: "view",
         storeId: store.id,
         closeLabel: "Cancel checkout",
-        confirmLabel: "Proceed with checkout",
-        confirmHaptic: null,
         menuItems: [
           {
             action: "unstar-remaining",
@@ -9986,14 +9982,6 @@ class AisleFlowCard extends HTMLElement {
             },
           },
         ],
-        onSubmit: () => {
-          const latestStore = this._getStoreById(store.id);
-          if (!latestStore) {
-            this._closeModal();
-            return;
-          }
-          this._executeCheckoutStore(latestStore);
-        },
       }
     );
   }

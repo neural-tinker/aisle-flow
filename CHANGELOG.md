@@ -4,6 +4,12 @@ All notable changes to **Aisle Flow** (`aisle-flow` / `custom_components/aisle_f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.9] - 2026-12-31
+
+### Changed
+- **Refined Pre-Checkout Starred Items Left Dialog:** Converted the pre-checkout **Starred Items Left** confirmation prompt into a `view` Top-Layer `<dialog>` (`✕` on the top left, `⋯ → Unstar Remaining` on the top right, no header checkmark) displaying a subtle red `--error-color` `mdi:alert-outline` warning banner (`"Not checked off yet. Checkout anyway?"`), the exact same green **Checkout** button (`mdi:cart-check`) placed directly beneath the warning banner, and the warm amber remaining starred item cards listed below.
+- **Theme, Focus & Fallback Icon Polish:** Added `:host([data-pinkify="true"])` red-tinted warning styling for `.starred-remain-notice`, `.checkout-btn:focus-visible` keyboard focus styling, and bundled `mdi:alert-outline` / `mdi:alert` fallback SVG paths.
+
 ## [2.0.8] - 2026-12-31
 
 ### Changed
