@@ -4,6 +4,16 @@ All notable changes to **Aisle Flow** (`aisle-flow` / `custom_components/aisle_f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.7] - 2026-12-31
+
+### Added
+- **Session-Scoped Item Starring:** Tap the subtle `mdi:star-outline` button next to any item's edit box to pin must-buy items in warm amber (`mdi:star`) to the top of their aisle (sorted alphabetically above unstarred items, with a live `★ N` header count pill and `"Star for this trip"` toggle in **Edit Item**; starred state is never saved to household `history`).
+- **Post-Checkout Starred Items Remaining Popup:** Pressing **Checkout** while un-purchased starred items remain keeps them on the list and opens a native `<dialog>` reminder popup with aisle badges, quantities, notes, one-tap **Jump to Item** scroll + highlight, and an overflow **Unstar Remaining** action (`toggle_item_star` & `clear_store_stars` mutations).
+
+### Changed
+- Migrated all card modals (**Create Store List**, **Quick Add**, **Edit Item**, **Starred Items Remaining**) and the **Item Photo Lightbox** to native Shadow-DOM Top-Layer `<dialog>.showModal()` dialogs (`MODAL-*`) with single icon-first headers (`mdi:close`, `mdi:dots-horizontal` overflow menu, `mdi:check` confirm) and zero sticky footer bars.
+- Switched `.settings-drawer` in both `<aisle-flow>` and `<aisle-flow-history>` to non-`transform` `inset-inline-end` positioning and assigned `entry.runtime_data` in `async_setup_entry` (`WBI-LIFECYCLE`).
+
 ## [2.0.6] - 2026-12-15
 
 ### Added

@@ -399,6 +399,7 @@ def normalize_store_list(raw_list: Any) -> dict[str, Any]:
                     "aisle_id": resolved_aisle,
                     "image": _normalize_image_obj(it.get("image")),
                     "checked": bool(it.get("checked")),
+                    "starred": bool(it.get("starred", False)),
                 }
             )
 
@@ -1585,6 +1586,7 @@ class AisleFlowStoreManager:
                         "aisle_id": resolved_aisle,
                         "image": img_obj,
                         "checked": False,
+                        "starred": False,
                     }
                     store["items"].append(new_item)
                     self._upsert_history_from_item(store["id"], new_item)
@@ -1604,6 +1606,42 @@ class AisleFlowStoreManager:
                         item["checked"] = bool(payload["checked"])
                     else:
                         item["checked"] = not bool(item["checked"])
+
+            elif action == "toggle_item_star":
+                store = self._get_store_by_id(str(payload.get("store_id") or ""))
+                if store is None:
+                    raise KeyError("Store not found")
+                if not self.can_access_store(store, user_id):
+                    raise Unauthorized
+                item_id = str(payload.get("item_id") or "")
+                item = next((it for it in store["items"] if it["id"] == item_id), None)
+                if item is not None:
+                    if "starred" in payload and payload["starred"] is not None:
+                        item["starred"] = bool(payload["starred"])
+                    else:
+                        item["starred"] = not bool(item.get("starred", False))
+                    meta["item_id"] = item["id"]
+                    meta["starred"] = bool(item["starred"])
+
+            elif action == "clear_store_stars":
+                store = self._get_store_by_id(str(payload.get("store_id") or ""))
+                if store is None:
+                    raise KeyError("Store not found")
+                if not self.can_access_store(store, user_id):
+                    raise Unauthorized
+                target_ids = (
+                    {str(i) for i in payload["item_ids"]}
+                    if isinstance(payload.get("item_ids"), list)
+                    else None
+                )
+                cleared_count = 0
+                for it in store["items"]:
+                    if bool(it.get("starred")) and (
+                        target_ids is None or it["id"] in target_ids
+                    ):
+                        it["starred"] = False
+                        cleared_count += 1
+                meta["cleared_count"] = cleared_count
 
             elif action == "update_item":
                 store = self._get_store_by_id(str(payload.get("store_id") or ""))
@@ -1630,6 +1668,8 @@ class AisleFlowStoreManager:
                         )
                     if "image" in payload:
                         item["image"] = _normalize_image_obj(payload.get("image"))
+                    if "starred" in payload and payload["starred"] is not None:
+                        item["starred"] = bool(payload["starred"])
                     self._upsert_history_from_item(
                         store["id"],
                         item,
@@ -1768,6 +1808,7 @@ class AisleFlowStoreManager:
                                 ),
                                 "image": _normalize_image_obj(raw_it.get("image")),
                                 "checked": bool(raw_it.get("checked", True)),
+                                "starred": bool(raw_it.get("starred", False)),
                             }
                         )
                         existing_ids.add(r_id)

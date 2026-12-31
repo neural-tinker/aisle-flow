@@ -2164,6 +2164,31 @@ class FakePythonIntegrationBackend {
 
         // Item actions
         const itemId = payload.item_id || payload.itemId || payload.id;
+        if (lowerAct === "toggle_item_star" && itemId) {
+          const item = listObj.items.find((it) => it.id === itemId);
+          if (item) {
+            const next =
+              payload.starred !== undefined && payload.starred !== null
+                ? Boolean(payload.starred)
+                : !Boolean(item.starred);
+            item.starred = next;
+            return { item_id: item.id, starred: next };
+          }
+          return {};
+        }
+        if (lowerAct === "clear_store_stars") {
+          const targetIds = Array.isArray(payload.item_ids)
+            ? new Set(payload.item_ids.map(String))
+            : null;
+          let clearedCount = 0;
+          for (const it of listObj.items) {
+            if (Boolean(it.starred) && (targetIds === null || targetIds.has(String(it.id)))) {
+              it.starred = false;
+              clearedCount += 1;
+            }
+          }
+          return { cleared_count: clearedCount };
+        }
         if ((lowerAct.includes("delete") || lowerAct.includes("remove")) && itemId) {
           listObj.items = listObj.items.filter((it) => it.id !== itemId);
           return {};
@@ -2200,6 +2225,7 @@ class FakePythonIntegrationBackend {
               aisle_id: String(payload.aisle_id || payload.aisle || payload.dictionary_aisle_id || "uncategorized"),
               image: payload.image ? deepClone(payload.image) : null,
               checked: false,
+              starred: false,
             };
             listObj.items.push(newItem);
             this._upsertHistoryEntry(listObj, newItem, nowTs);
@@ -2215,6 +2241,7 @@ class FakePythonIntegrationBackend {
             if (payload.aisle_id !== undefined) item.aisle_id = String(payload.aisle_id);
             if (payload.image !== undefined) item.image = payload.image ? deepClone(payload.image) : null;
             if (payload.checked !== undefined) item.checked = Boolean(payload.checked);
+            if (payload.starred !== undefined && payload.starred !== null) item.starred = Boolean(payload.starred);
             this._upsertHistoryEntry(listObj, item, nowTs);
             return {};
           }
@@ -3083,7 +3110,7 @@ async function bootstrapSandbox() {
     `;
 
     panel.querySelector('[data-act="af-switch-card"]')?.addEventListener("click", () => {
-      const sel = document.getElementById("sbx-card-select");
+      const sel = document.getElementById("sbx-card-switcher");
       if (sel) {
         sel.value = "aisle-flow";
         sel.dispatchEvent(new Event("change"));
@@ -3092,7 +3119,7 @@ async function bootstrapSandbox() {
     });
 
     panel.querySelector('[data-act="af-switch-history"]')?.addEventListener("click", () => {
-      const sel = document.getElementById("sbx-card-select");
+      const sel = document.getElementById("sbx-card-switcher");
       if (sel) {
         sel.value = "aisle-flow-history";
         sel.dispatchEvent(new Event("change"));
@@ -3101,7 +3128,7 @@ async function bootstrapSandbox() {
     });
 
     panel.querySelector('[data-act="af-toggle-role"]')?.addEventListener("click", () => {
-      const roleSel = document.getElementById("sbx-role-select");
+      const roleSel = document.getElementById("sbx-user-switcher");
       if (roleSel) {
         roleSel.value = activeUser?.is_admin ? "member" : "admin";
         roleSel.dispatchEvent(new Event("change"));

@@ -231,7 +231,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if isinstance(raw_installer, str) and raw_installer.strip()
         else None
     )
-    await _async_ensure_runtime(hass, installer_user_id=installer_uid)
+    entry.runtime_data = await _async_ensure_runtime(
+        hass, installer_user_id=installer_uid
+    )
     return True
 
 

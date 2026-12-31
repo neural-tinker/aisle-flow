@@ -1,6 +1,6 @@
 /*!
  * Aisle Flow History (aisle-flow-history)
- * @version 2.0.6
+ * @version 2.0.7
  * @author neural-tinker
  * @license MIT
  * Copyright (c) 2026 neural-tinker
@@ -10,7 +10,7 @@
 const CARD_TAG = "aisle-flow-history";
 const EDITOR_TAG = `${CARD_TAG}-editor`;
 const CARD_TITLE = "Aisle Flow History";
-const CARD_VERSION = "2.0.6";
+const CARD_VERSION = "2.0.7";
 const CARD_DESCRIPTION =
   "Interactive household grocery purchase history bar graph with date range, store & shopper filters, and toggleable item rows.";
 const CARD_PREFIX = "aisle_flow_history";
@@ -1077,14 +1077,18 @@ class AisleFlowHistoryEditor extends HTMLElement {
       if (field.type === "boolean") {
         el.checked = Boolean(val);
       } else if (field.type === "range") {
-        el.value = String(val);
-        el.dataset.lastStepVal = String(val ?? "");
+        if (this.shadowRoot.activeElement !== el) {
+          el.value = String(val);
+          el.dataset.lastStepVal = String(val ?? "");
+        }
         const badge = this.shadowRoot.querySelector(`[data-badge-for="${field.key}"]`);
         if (badge) {
           badge.textContent = `${val}${field.unit || ""}`;
         }
       } else if (field.type === "select") {
-        el.value = String(val);
+        if (this.shadowRoot.activeElement !== el) {
+          el.value = String(val);
+        }
       } else if (this.shadowRoot.activeElement !== el) {
         el.value = String(val ?? "");
       }
@@ -1278,6 +1282,9 @@ const CARD_STYLES = `
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+  }
+  .topbar-icon ha-icon {
+    --mdc-icon-size: 18px;
   }
   .topbar-title {
     font-size: 16px;
@@ -1681,33 +1688,36 @@ const CARD_STYLES = `
   .settings-drawer {
     position: absolute;
     top: 0;
-    right: 0;
+    inset-inline-end: -360px;
     bottom: 0;
     width: min(350px, 90%);
+    max-height: 100%;
     background: var(--afh-bg);
     color: var(--afh-text);
-    border-left: 1px solid var(--afh-border);
-    transform: translateX(102%);
+    border-inline-start: 1px solid var(--afh-border);
+    transform: none;
     box-shadow: none;
     pointer-events: none;
     visibility: hidden;
-    transition: transform 0.22s cubic-bezier(0.2, 0, 0, 1), visibility 0.22s;
+    transition: inset-inline-end 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.22s;
     z-index: 21;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
   }
   .settings-drawer[data-open="true"] {
-    transform: translateX(0);
+    inset-inline-end: 0;
+    transform: none;
     box-shadow: -8px 0 24px rgba(0, 0, 0, 0.22);
     pointer-events: auto;
     visibility: visible;
+    transition: inset-inline-end 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0s;
   }
   .drawer-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 14px;
+    padding: 10px 14px;
     border-bottom: 1px solid var(--afh-border);
     flex-shrink: 0;
   }
@@ -1715,21 +1725,37 @@ const CARD_STYLES = `
     font-size: 14.5px;
     font-weight: 700;
   }
+  .settings-gear-btn ha-icon {
+    --mdc-icon-size: 18px;
+  }
   .drawer-close-btn {
     appearance: none;
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    border: 1px solid var(--afh-border);
-    background: var(--afh-surface);
-    color: var(--afh-text);
-    font-size: 18px;
-    line-height: 1;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--afh-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
+    flex-shrink: 0;
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+  .drawer-close-btn ha-icon {
+    --mdc-icon-size: 20px;
+  }
+  .drawer-close-btn:hover {
+    color: var(--afh-text);
+    background: var(--afh-surface);
   }
   .drawer-body {
     flex: 1;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
     padding: 12px 14px 18px;
     display: flex;
     flex-direction: column;
@@ -1772,6 +1798,36 @@ const CARD_STYLES = `
   }
 `;
 
+const HISTORY_MDI_PATHS = Object.freeze({
+  "mdi:chart-bar":
+    "M3 13h4v8H3v-8Zm7-6h4v14h-4V7Zm7-4h4v18h-4V3Z",
+  "mdi:cog":
+    "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c6.3-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.66Z".replace("6.3-", ".63-"),
+  "mdi:close":
+    "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41Z",
+});
+
+function hydrateHistoryFallbackHaIcons(root) {
+  if (!root || (typeof customElements !== "undefined" && customElements.get("ha-icon"))) {
+    return;
+  }
+  const ns = "http://www.w3.org/2000/svg";
+  for (const el of root.querySelectorAll("ha-icon[icon]")) {
+    const iconName = String(el.getAttribute("icon") || "").trim();
+    const d = HISTORY_MDI_PATHS[iconName];
+    if (!d || el.querySelector("svg")) continue;
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.cssText =
+      "width:var(--mdc-icon-size,18px);height:var(--mdc-icon-size,18px);fill:currentColor;display:block;flex-shrink:0;";
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+    el.appendChild(svg);
+  }
+}
+
 class AisleFlowHistoryCard extends HTMLElement {
   static generateCardId() {
     return `${CARD_PREFIX}_${Math.random().toString(36).slice(2, 9)}`;
@@ -1807,6 +1863,7 @@ class AisleFlowHistoryCard extends HTMLElement {
     this._stateData = { lists: [], history: [] };
     this._backendStatus = "idle";
     this._backendHydrated = false;
+    this._cacheHydratedForUser = null;
     this._subscribedConnection = null;
     this._unsubBackend = null;
     this._broadcastChannel = null;
@@ -1820,6 +1877,11 @@ class AisleFlowHistoryCard extends HTMLElement {
     this._chartModeUserTouched = false;
     this._selectedStoreId = "all";
     this._selectedShopperKey = "all";
+    this._storeSelectSig = "";
+    this._shopperSelectSig = "";
+    this._filterSelectInteracting = false;
+    this._filterSelectInteractTimer = null;
+    this._pendingFilterSelectSync = false;
     this._householdUsersMap = new Map();
     this._householdUsersFetchedForConn = null;
     this._customStartStr = toLocalDateInputValue(Date.now() - 29 * DAY_MS);
@@ -1969,7 +2031,10 @@ class AisleFlowHistoryCard extends HTMLElement {
   }
 
   setConfig(config) {
-    const cloned = deepClone(config || {});
+    if (!config || typeof config !== "object" || Array.isArray(config)) {
+      throw new Error(`${CARD_TITLE}: Invalid configuration provided.`);
+    }
+    const cloned = deepClone(config);
     this._rawLovelaceConfig = deepClone(cloned);
     const cardId = cloned.card_id || this._config?.card_id || "default";
     const slotKey = `${CARD_TAG}:${cardId}`;
@@ -1997,20 +2062,53 @@ class AisleFlowHistoryCard extends HTMLElement {
     if (this.isConnected && !this._pickerPreviewMode && this._domBuilt) {
       this._applyConfigToView();
     }
+    const liveEditor = this.shadowRoot?.querySelector('[data-role="live-editor"]');
+    if (liveEditor && typeof liveEditor.setConfig === "function") {
+      const nextConfigSig = JSON.stringify(this._config);
+      if (liveEditor._lastSyncedConfigSig !== nextConfigSig) {
+        liveEditor._lastSyncedConfigSig = nextConfigSig;
+        liveEditor.setConfig(this._config);
+      }
+    }
   }
 
   set hass(hass) {
-    const prevIsAdmin = Boolean(this._hass?.user?.is_admin);
+    const prevHass = this._hass;
+    const prevUid = prevHass?.user?.id ? String(prevHass.user.id) : null;
+    const prevUserName = String(prevHass?.user?.name || "");
+    const prevIsAdmin = Boolean(prevHass?.user?.is_admin);
+    const prevLocaleLang = String(prevHass?.locale?.language || "");
+    const prevTheme = prevHass?.selectedTheme ?? null;
+    const wasConnected = prevHass?.connected !== false;
     this._hass = hass;
+
+    const liveEditor = this.shadowRoot?.querySelector('[data-role="live-editor"]');
+    if (liveEditor) {
+      liveEditor.hass = hass;
+    }
+
     if (!this.isConnected || this._pickerPreviewMode) {
       return;
     }
+
     const uid = this._getCurrentUserId();
+    const nextUserName = String(hass?.user?.name || "");
+    const isAdmin = Boolean(hass?.user?.is_admin);
+    const nextLocaleLang = String(hass?.locale?.language || "");
+    const nextTheme = hass?.selectedTheme ?? null;
+    const nowConnected = hass?.connected !== false;
+    const connChanged = prevHass?.connection !== hass?.connection;
+    const userChanged =
+      (prevUid !== null && uid !== prevUid) || nextUserName !== prevUserName;
+
     if (uid && this._loadedPrefsForUser !== uid) {
       this._loadUserPrefs(uid);
     }
-    if (!this._backendHydrated) {
-      const cached = readCachedUserState(uid || readSessionLastUserId());
+
+    let hydratedFromCacheNow = false;
+    if (!this._backendHydrated && this._cacheHydratedForUser !== uid) {
+      this._cacheHydratedForUser = uid;
+      const cached = readCachedUserState(uid !== "local_user" ? uid : readSessionLastUserId());
       if (cached?.storeData) {
         if (cached.globalSettings) {
           this._globalSettings = deepClone(cached.globalSettings);
@@ -2020,14 +2118,30 @@ class AisleFlowHistoryCard extends HTMLElement {
           this._applyServerCardSettingsOverlay();
         }
         this._stateData = normalizeHistoryState(cached.storeData);
+        hydratedFromCacheNow = true;
         this._applyConfigToView();
       }
-    } else if (this._drawerOpen && Boolean(hass?.user?.is_admin) !== prevIsAdmin) {
+    }
+
+    if (this._drawerOpen && (isAdmin !== prevIsAdmin || userChanged)) {
       this._mountDrawerContents();
     }
-    this._ensureBackendSubscription();
-    this._fetchHouseholdUsers();
-    this._syncViewportSizing();
+
+    if (connChanged || (!wasConnected && nowConnected) || this._backendStatus === "idle") {
+      this._ensureBackendSubscription();
+      this._fetchHouseholdUsers();
+    }
+
+    if (!hydratedFromCacheNow && prevHass && nextLocaleLang !== prevLocaleLang && this._domBuilt) {
+      this._renderView();
+    }
+
+    if (
+      this._domBuilt &&
+      (String(this._isFullHeightActive()) !== this.dataset.fullscreen || nextTheme !== prevTheme)
+    ) {
+      this._syncViewportSizing();
+    }
   }
 
   get hass() {
@@ -2071,8 +2185,9 @@ class AisleFlowHistoryCard extends HTMLElement {
     if (uid) {
       this._loadUserPrefs(uid);
     }
-    if (!this._backendHydrated) {
-      const cached = readCachedUserState(uid || readSessionLastUserId());
+    if (!this._backendHydrated && this._cacheHydratedForUser !== uid) {
+      this._cacheHydratedForUser = uid;
+      const cached = readCachedUserState(uid !== "local_user" ? uid : readSessionLastUserId());
       if (cached?.storeData) {
         if (cached.globalSettings) {
           this._globalSettings = deepClone(cached.globalSettings);
@@ -2104,6 +2219,11 @@ class AisleFlowHistoryCard extends HTMLElement {
   disconnectedCallback() {
     this._pendingHaptics.clear();
     clearTimeout(this._postLayoutTimer);
+    if (this._filterSelectInteractTimer) {
+      clearTimeout(this._filterSelectInteractTimer);
+      this._filterSelectInteractTimer = null;
+    }
+    this._filterSelectInteracting = false;
     if (this._saveDebounceTimer) {
       clearTimeout(this._saveDebounceTimer);
       this._saveDebounceTimer = null;
@@ -2195,6 +2315,9 @@ class AisleFlowHistoryCard extends HTMLElement {
 
   _syncViewportSizing() {
     if (!this._domBuilt || this._pickerPreviewMode) return;
+    if (this.shadowRoot?.querySelector('.settings-drawer[data-open="true"]:focus-within')) {
+      return;
+    }
     const full = this._isFullHeightActive();
     this.dataset.fullscreen = String(full);
     const viewport = this.shadowRoot?.querySelector('[data-role="viewport"]');
@@ -2535,9 +2658,7 @@ class AisleFlowHistoryCard extends HTMLElement {
           <header class="topbar" data-role="topbar">
             <div class="topbar-left">
               <span class="topbar-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-                  <path d="M3 13h4v8H3v-8Zm7-6h4v14h-4V7Zm7-4h4v18h-4V3Z"/>
-                </svg>
+                <ha-icon icon="mdi:chart-bar" aria-hidden="true"></ha-icon>
               </span>
               <span class="topbar-title" data-role="card-title">Purchase History</span>
             </div>
@@ -2554,9 +2675,7 @@ class AisleFlowHistoryCard extends HTMLElement {
                 aria-label="Card Settings"
                 title="Card Settings"
               >
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
-                  <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58ZM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2Z"/>
-                </svg>
+                <ha-icon icon="mdi:cog" aria-hidden="true"></ha-icon>
               </button>
             </div>
           </header>
@@ -2603,7 +2722,16 @@ class AisleFlowHistoryCard extends HTMLElement {
         <aside class="settings-drawer" data-role="settings-drawer" data-open="false" aria-label="Card Settings Drawer">
           <div class="drawer-header">
             <span class="drawer-title">History Card Settings</span>
-            <button type="button" class="drawer-close-btn" data-role="settings-close" data-haptic="light" aria-label="Close Settings">&times;</button>
+            <button
+              type="button"
+              class="drawer-close-btn"
+              data-role="settings-close"
+              data-haptic="light"
+              aria-label="Close Settings"
+              title="Close Settings"
+            >
+              <ha-icon icon="mdi:close" aria-hidden="true"></ha-icon>
+            </button>
           </div>
           <div class="drawer-body" data-role="drawer-body">
             <div data-role="user-prefs-mount"></div>
@@ -2612,6 +2740,7 @@ class AisleFlowHistoryCard extends HTMLElement {
         </aside>
       </ha-card>
     `;
+    hydrateHistoryFallbackHaIcons(this.shadowRoot);
     this._initHaptics();
 
     const rangeWrap = this.shadowRoot.querySelector('[data-role="range-pills"]');
@@ -2640,8 +2769,42 @@ class AisleFlowHistoryCard extends HTMLElement {
       });
     }
 
+    const bindFilterSelectInteractionGuard = (selectEl) => {
+      if (!selectEl) return;
+      selectEl.addEventListener("pointerdown", () => {
+        this._filterSelectInteracting = true;
+        if (this._filterSelectInteractTimer) {
+          clearTimeout(this._filterSelectInteractTimer);
+        }
+        this._filterSelectInteractTimer = setTimeout(() => {
+          this._filterSelectInteracting = false;
+          this._filterSelectInteractTimer = null;
+        }, 1500);
+      });
+      const flushDeferredSelectSync = () => {
+        if (this._filterSelectInteractTimer) {
+          clearTimeout(this._filterSelectInteractTimer);
+          this._filterSelectInteractTimer = null;
+        }
+        this._filterSelectInteracting = false;
+        if (this._pendingFilterSelectSync) {
+          this._pendingFilterSelectSync = false;
+          this._renderView();
+        }
+      };
+      selectEl.addEventListener("blur", flushDeferredSelectSync);
+      selectEl.addEventListener("focusout", flushDeferredSelectSync);
+    };
+
     const storeFilter = this.shadowRoot.querySelector('[data-role="store-filter"]');
+    bindFilterSelectInteractionGuard(storeFilter);
     storeFilter.addEventListener("change", () => {
+      if (this._filterSelectInteractTimer) {
+        clearTimeout(this._filterSelectInteractTimer);
+        this._filterSelectInteractTimer = null;
+      }
+      this._filterSelectInteracting = false;
+      this._pendingFilterSelectSync = false;
       this._haptic("selection");
       this._selectedStoreId = storeFilter.value || "all";
       this._activeBarDetail = "";
@@ -2649,7 +2812,14 @@ class AisleFlowHistoryCard extends HTMLElement {
     });
 
     const shopperFilter = this.shadowRoot.querySelector('[data-role="shopper-filter"]');
+    bindFilterSelectInteractionGuard(shopperFilter);
     shopperFilter.addEventListener("change", () => {
+      if (this._filterSelectInteractTimer) {
+        clearTimeout(this._filterSelectInteractTimer);
+        this._filterSelectInteractTimer = null;
+      }
+      this._filterSelectInteracting = false;
+      this._pendingFilterSelectSync = false;
       this._haptic("selection");
       this._selectedShopperKey = shopperFilter.value || "all";
       this._activeBarDetail = "";
@@ -2717,28 +2887,39 @@ class AisleFlowHistoryCard extends HTMLElement {
   _mountDrawerContents() {
     const prefsMount = this.shadowRoot?.querySelector('[data-role="user-prefs-mount"]');
     if (prefsMount) {
-      prefsMount.innerHTML = "";
-      const card = document.createElement("label");
-      card.className = "pinkify-pref-card";
-      const copy = document.createElement("div");
-      const title = document.createElement("div");
-      title.className = "pinkify-pref-title";
-      title.textContent = '"Pink-ify" Theme';
-      const sub = document.createElement("div");
-      sub.className = "pinkify-pref-sub";
-      sub.textContent = `Personal to ${this._getCurrentUserName()} \u00b7 Syncs across Aisle Flow cards`;
-      copy.append(title, sub);
-      const cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.className = "pinkify-checkbox";
-      cb.dataset.role = "pinkify-checkbox";
-      cb.dataset.haptic = "light";
-      cb.checked = Boolean(this._userPinkify);
-      cb.addEventListener("change", () => {
-        this._saveUserPinkify(cb.checked);
-      });
-      card.append(copy, cb);
-      prefsMount.appendChild(card);
+      let card = prefsMount.querySelector('[data-role="pinkify-pref-card"]');
+      if (!card) {
+        card = document.createElement("label");
+        card.className = "pinkify-pref-card";
+        card.dataset.role = "pinkify-pref-card";
+        const copy = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "pinkify-pref-title";
+        title.textContent = '"Pink-ify" Theme';
+        const sub = document.createElement("div");
+        sub.className = "pinkify-pref-sub";
+        sub.dataset.role = "pinkify-pref-sub";
+        copy.append(title, sub);
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.className = "pinkify-checkbox";
+        cb.dataset.role = "pinkify-checkbox";
+        cb.dataset.haptic = "light";
+        cb.addEventListener("change", () => {
+          this._saveUserPinkify(cb.checked);
+        });
+        card.append(copy, cb);
+        prefsMount.replaceChildren(card);
+      }
+      const sub = card.querySelector('[data-role="pinkify-pref-sub"]');
+      const nextSubText = `Personal to ${this._getCurrentUserName()} \u00b7 Syncs across Aisle Flow cards`;
+      if (sub && sub.textContent !== nextSubText) {
+        sub.textContent = nextSubText;
+      }
+      const cb = card.querySelector('[data-role="pinkify-checkbox"]');
+      if (cb && cb.checked !== Boolean(this._userPinkify)) {
+        cb.checked = Boolean(this._userPinkify);
+      }
     }
 
     const editorMount = this.shadowRoot?.querySelector('[data-role="live-editor-mount"]');
@@ -2760,7 +2941,11 @@ class AisleFlowHistoryCard extends HTMLElement {
         editor.dataset.liveDrawer = "true";
         editor.dataset.pinkify = String(Boolean(this._userPinkify));
         editor.hass = this._hass;
-        editor.setConfig(this._config);
+        const nextConfigSig = JSON.stringify(this._config);
+        if (editor._lastSyncedConfigSig !== nextConfigSig) {
+          editor._lastSyncedConfigSig = nextConfigSig;
+          editor.setConfig(this._config);
+        }
       }
     }
   }
@@ -2776,6 +2961,10 @@ class AisleFlowHistoryCard extends HTMLElement {
       ...incoming,
       card_id: cardId,
     });
+    const liveEditor = this.shadowRoot?.querySelector('[data-role="live-editor"]');
+    if (liveEditor) {
+      liveEditor._lastSyncedConfigSig = JSON.stringify(this._config);
+    }
     if (this._config.default_range !== prevDefaultRange) {
       this._rangeUserTouched = false;
       this._activeRange = this._config.default_range;
@@ -3229,6 +3418,39 @@ class AisleFlowHistoryCard extends HTMLElement {
     mountEl.appendChild(svg);
   }
 
+  _syncFilterSelectOptions(selectEl, entriesMap, allLabel, selectedVal, sigProp) {
+    if (!selectEl) return;
+    const entries = [["all", allLabel], ...Array.from(entriesMap.entries())];
+    const nextSig = JSON.stringify(entries);
+    const isFocusedOrActive =
+      this._filterSelectInteracting ||
+      this.shadowRoot?.activeElement === selectEl ||
+      selectEl.matches?.(":focus-within");
+    if (isFocusedOrActive && selectEl.options.length > 0) {
+      if (this[sigProp] !== nextSig) {
+        this._pendingFilterSelectSync = true;
+      }
+      return;
+    }
+    if (this[sigProp] !== nextSig || selectEl.options.length === 0) {
+      this[sigProp] = nextSig;
+      const frag = document.createDocumentFragment();
+      for (const [val, label] of entries) {
+        const opt = document.createElement("option");
+        opt.value = val;
+        opt.textContent = label;
+        if (val === selectedVal) {
+          opt.selected = true;
+        }
+        frag.appendChild(opt);
+      }
+      selectEl.replaceChildren(frag);
+    }
+    if (selectEl.value !== selectedVal) {
+      selectEl.value = selectedVal;
+    }
+  }
+
   _renderView() {
     if (!this._domBuilt || this._pickerPreviewMode) return;
 
@@ -3265,38 +3487,22 @@ class AisleFlowHistoryCard extends HTMLElement {
     this._selectedShopperKey = effectiveShopperFilter;
 
     const storeSelect = this.shadowRoot.querySelector('[data-role="store-filter"]');
-    if (storeSelect) {
-      storeSelect.innerHTML = "";
-      const allOpt = document.createElement("option");
-      allOpt.value = "all";
-      allOpt.textContent = "All Stores";
-      storeSelect.appendChild(allOpt);
-      for (const [sid, sname] of knownStores.entries()) {
-        const opt = document.createElement("option");
-        opt.value = sid;
-        opt.textContent = sname;
-        if (sid === effectiveStoreFilter) opt.selected = true;
-        storeSelect.appendChild(opt);
-      }
-      storeSelect.value = effectiveStoreFilter;
-    }
+    this._syncFilterSelectOptions(
+      storeSelect,
+      knownStores,
+      "All Stores",
+      effectiveStoreFilter,
+      "_storeSelectSig"
+    );
 
     const shopperSelect = this.shadowRoot.querySelector('[data-role="shopper-filter"]');
-    if (shopperSelect) {
-      shopperSelect.innerHTML = "";
-      const allShopperOpt = document.createElement("option");
-      allShopperOpt.value = "all";
-      allShopperOpt.textContent = "All Shoppers";
-      shopperSelect.appendChild(allShopperOpt);
-      for (const [skey, sname] of knownShoppers.entries()) {
-        const opt = document.createElement("option");
-        opt.value = skey;
-        opt.textContent = sname;
-        if (skey === effectiveShopperFilter) opt.selected = true;
-        shopperSelect.appendChild(opt);
-      }
-      shopperSelect.value = effectiveShopperFilter;
-    }
+    this._syncFilterSelectOptions(
+      shopperSelect,
+      knownShoppers,
+      "All Shoppers",
+      effectiveShopperFilter,
+      "_shopperSelectSig"
+    );
 
     const visibleItems = itemsInRange.filter((it) => it.included);
     const totalPurchasesVisible = visibleItems.reduce((acc, it) => acc + it.count, 0);

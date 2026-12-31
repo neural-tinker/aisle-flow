@@ -1,6 +1,6 @@
 /*!
  * Aisle Flow (aisle-flow)
- * @version 2.0.6
+ * @version 2.0.7
  * @author neural-tinker
  * @license MIT
  * Copyright (c) 2026 neural-tinker
@@ -10,7 +10,7 @@
 const CARD_TAG = "aisle-flow";
 const EDITOR_TAG = `${CARD_TAG}-editor`;
 const CARD_TITLE = "Aisle Flow";
-const CARD_VERSION = "2.0.6";
+const CARD_VERSION = "2.0.7";
 const CARD_DESCRIPTION =
   "Multi-store shared grocery list card with custom aisles, offline staple lookup, household history, and real-time household sync.";
 const CARD_PREFIX = "aisle_flow";
@@ -262,6 +262,26 @@ const MDI_SVG_PATHS = Object.freeze({
     "M8.35 3c1.18-.17 2.43 1.12 2.79 2.9.36 1.77-.29 3.35-1.47 3.53-1.17.18-2.43-1.12-2.79-2.89-.36-1.77.3-3.36 1.47-3.54m7.15 0c1.18.18 1.83 1.77 1.47 3.54-.36 1.77-1.61 3.07-2.79 2.89-1.18-.18-1.83-1.76-1.47-3.53.36-1.78 1.61-3.07 2.79-2.9M3 7.6c1.14-.49 2.69.4 3.46 1.98.76 1.58.46 3.26-.68 3.75-1.15.49-2.7-.4-3.46-1.98C1.56 9.77 1.85 8.09 3 7.6m18 0c1.15.49 1.44 2.17.68 3.75-.76 1.58-2.31 2.47-3.46 1.98-1.14-.49-1.44-2.17-.68-3.75.77-1.58 2.32-2.47 3.46-1.98m-1.66 10.63c.48 1.07-.32 2.45-1.76 2.72-1.88.36-3.65-.85-5.58-.85-1.93 0-3.7 1.21-5.58.85-1.44-.27-2.24-1.65-1.76-2.72.88-1.95 2.79-2.86 4.02-4.88.81-1.33 1.84-2.35 3.32-2.35s2.51 1.02 3.32 2.35c1.23 2.02 3.14 2.93 4.02 4.88Z",
   "mdi:pencil":
     "M20.71 7.04c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.37-.39-1.02-.39-1.41 0l-1.84 1.83 3.75 3.75M3 17.25V21h3.75L17.81 9.93l-3.75-3.75L3 17.25Z",
+  "mdi:pencil-outline":
+    "M14.06 9.02l.92.92L5.92 19H5v-.92l9.06-9.06M17.66 3c-.25 0-.51.1-.7.29l-1.83 1.83 3.75 3.75 1.83-1.83c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.2-.2-.45-.29-.71-.29m-3.6 3.19L3 17.25V21h3.75L17.81 9.94l-3.75-3.75Z",
+  "mdi:star":
+    "M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27Z",
+  "mdi:star-outline":
+    "m12 15.39-3.76 2.27.99-4.28-3.32-2.88 4.38-.37L12 6.09l1.71 4.04 4.38.37-3.32 2.88.99 4.28M22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.64-7.03L22 9.24Z",
+  "mdi:star-off-outline":
+    "M20.84 22.73 15.92 17.81 12 15.45 8.24 17.72l1-4.28-3.33-2.88 2.13-.19L1.11 3.44 2.39 2.16l19.73 19.73-1.28.84M22 9.24l-7.19-.61L12 2 9.86 7.05l2.14 2.14.29-.69 1.71 4.04 4.38.37-2.61 2.26 1.46 1.46L22 9.24Z",
+  "mdi:close":
+    "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41Z",
+  "mdi:check":
+    "M21 7 9 19l-5.5-5.5 1.41-1.41L9 16.17 19.59 5.59 21 7Z",
+  "mdi:dots-horizontal":
+    "M16 12a2 2 0 0 1 2-2 2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2m-6 0a2 2 0 0 1 2-2 2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2m-6 0a2 2 0 0 1 2-2 2 2 0 0 1 2 2 2 2 0 0 1-2 2 2 2 0 0 1-2-2Z",
+  "mdi:delete-outline":
+    "M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12M8 9h8v10H8V9m7.5-5-1-1h-5l-1 1H5v2h14V4h-3.5Z",
+  "mdi:cog":
+    "M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.66Z",
+  "mdi:magnify-minus-outline":
+    "M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5m-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14M7 9h5v1H7V9Z",
 });
 
 /* -------------------------------------------------------------------------- */
@@ -768,7 +788,7 @@ function sanitizeStoreDataForLocalCache(storeData) {
       }))
     : [];
   return {
-    schema_version: 1,
+    schema_version: 5,
     lists,
     history,
   };
@@ -1242,6 +1262,7 @@ function normalizeStoreList(rawList) {
               ? { url: String(it.image.url), image_id: it.image.image_id ? String(it.image.image_id) : null }
               : null,
             checked: Boolean(it.checked),
+            starred: Boolean(it.starred),
           };
         })
     : [];
@@ -1299,7 +1320,7 @@ function normalizeStoreData(rawStoreData) {
     : [];
 
   return {
-    schema_version: 4,
+    schema_version: 5,
     lists,
     history,
   };
@@ -1429,6 +1450,27 @@ function createMdiIconElement(iconName, sizePx = 20) {
   return svg;
 }
 
+function hydrateFallbackHaIcons(root) {
+  if (!root || (typeof customElements !== "undefined" && customElements.get("ha-icon"))) {
+    return;
+  }
+  const ns = "http://www.w3.org/2000/svg";
+  for (const el of root.querySelectorAll("ha-icon[icon]")) {
+    const iconName = String(el.getAttribute("icon") || "").trim();
+    const d = MDI_SVG_PATHS[iconName];
+    if (!d || el.querySelector("svg")) continue;
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.cssText =
+      "width:var(--mdc-icon-size,20px);height:var(--mdc-icon-size,20px);fill:currentColor;display:block;flex-shrink:0;";
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+    el.appendChild(svg);
+  }
+}
+
 /**
  * Home Assistant Companion App Haptics (`window` `CustomEvent("haptic")`, zero audio).
  * Official HA `HapticType` values: "light", "medium", "heavy", "selection",
@@ -1476,6 +1518,11 @@ class AisleFlowEditor extends HTMLElement {
     this._lastSelectionHaptic = 0;
     this._hydratedBackendCardId = null;
     this._globalSettingsDebounceTimer = null;
+    this._userPrefs = {
+      userName: "Household Member",
+      pinkify: false,
+      showLastPurchased: false,
+    };
   }
 
   _initHaptics() {
@@ -1514,8 +1561,18 @@ class AisleFlowEditor extends HTMLElement {
   }
 
   set hass(hass) {
+    const prevIsAdmin = this._hass ? Boolean(this._hass.user?.is_admin) : null;
+    const prevUid = this._hass?.user?.id || null;
     this._hass = hass;
-    this._syncAdminVisibility();
+    const nextIsAdmin = hass ? Boolean(hass.user?.is_admin) : null;
+    const nextUid = hass?.user?.id || null;
+    if (prevIsAdmin !== nextIsAdmin || prevUid !== nextUid) {
+      if (hass?.user?.name) {
+        this._userPrefs.userName = String(hass.user.name);
+      }
+      this._syncAdminVisibility();
+      this._syncUserPrefsUI();
+    }
     this._hydrateFromBackendIfNeeded();
   }
 
@@ -1529,6 +1586,46 @@ class AisleFlowEditor extends HTMLElement {
 
   get lovelace() {
     return this._lovelace;
+  }
+
+  setUserPrefs(prefs = {}) {
+    if (!prefs || typeof prefs !== "object") return;
+    if (typeof prefs.userName === "string" && prefs.userName.trim()) {
+      this._userPrefs.userName = prefs.userName.trim();
+    }
+    if (typeof prefs.pinkify === "boolean") {
+      this._userPrefs.pinkify = prefs.pinkify;
+    }
+    if (typeof prefs.showLastPurchased === "boolean") {
+      this._userPrefs.showLastPurchased = prefs.showLastPurchased;
+    }
+    this._syncUserPrefsUI();
+    this._syncAdminVisibility();
+  }
+
+  _syncUserPrefsUI() {
+    if (!this._rendered) return;
+    const userPrefsWrap = this.shadowRoot.querySelector('[data-role="editor-user-prefs"]');
+    if (userPrefsWrap) {
+      userPrefsWrap.hidden = this.dataset?.liveDrawer !== "true";
+    }
+    const name = this._userPrefs.userName || this._hass?.user?.name || "Household Member";
+    const pinkSub = this.shadowRoot.querySelector('[data-role="pinkify-pref-sub"]');
+    if (pinkSub) {
+      pinkSub.textContent = `Personal to ${name} \u00b7 Overrides HA theme with a colorful pink palette`;
+    }
+    const lpSub = this.shadowRoot.querySelector('[data-role="lp-pref-sub"]');
+    if (lpSub) {
+      lpSub.textContent = `Personal to ${name} \u00b7 Shows (date) after purchased item names`;
+    }
+    const pinkCb = this.shadowRoot.querySelector('[data-role="pinkify-checkbox"]');
+    if (pinkCb) {
+      pinkCb.checked = Boolean(this._userPrefs.pinkify);
+    }
+    const lpCb = this.shadowRoot.querySelector('[data-role="show-last-purchased-checkbox"]');
+    if (lpCb) {
+      lpCb.checked = Boolean(this._userPrefs.showLastPurchased);
+    }
   }
 
   setConfig(config) {
@@ -1552,6 +1649,7 @@ class AisleFlowEditor extends HTMLElement {
       this._buildDOM();
     }
     this._syncAdminVisibility();
+    this._syncUserPrefsUI();
     this._syncControlsFromConfig();
     this._hydrateFromBackendIfNeeded();
   }
@@ -1609,11 +1707,37 @@ class AisleFlowEditor extends HTMLElement {
     return Boolean(this._hass.user?.is_admin);
   }
 
+  _isCardSettingsLockedForNonAdmin() {
+    if (this._isCurrentUserAdmin()) return false;
+    return Boolean(
+      this._config.admin_control_only &&
+        this._config.admin_lock_card_settings !== false
+    );
+  }
+
   _syncAdminVisibility() {
     if (!this._rendered) return;
     const isAdmin = this._isCurrentUserAdmin();
+    const cardLocked = this._isCardSettingsLockedForNonAdmin();
+    const inLiveDrawer = this.dataset?.liveDrawer === "true";
+
     for (const el of this.shadowRoot.querySelectorAll('[data-admin-only="true"]')) {
       el.hidden = !isAdmin;
+    }
+    for (const el of this.shadowRoot.querySelectorAll('[data-card-setting="true"]')) {
+      el.hidden = cardLocked;
+    }
+    const footer = this.shadowRoot.querySelector('[data-role="editor-footer"]');
+    if (footer) {
+      footer.hidden = cardLocked;
+    }
+    const userPrefsWrap = this.shadowRoot.querySelector('[data-role="editor-user-prefs"]');
+    if (userPrefsWrap) {
+      userPrefsWrap.hidden = !inLiveDrawer;
+    }
+    const prefsDivider = this.shadowRoot.querySelector('[data-role="user-prefs-divider"]');
+    if (prefsDivider) {
+      prefsDivider.hidden = !inLiveDrawer || cardLocked;
     }
   }
 
@@ -1642,8 +1766,101 @@ class AisleFlowEditor extends HTMLElement {
         }
         .control-row[hidden],
         .admin-lock-card[hidden],
-        .editor-divider[hidden] {
+        .editor-divider[hidden],
+        .editor-footer[hidden],
+        .user-prefs-stack[hidden] {
           display: none !important;
+        }
+        .user-prefs-stack {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .user-pref-card {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 10px 12px;
+          border-radius: 12px;
+          border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.14));
+          background: var(--secondary-background-color, #f5f5f5);
+          cursor: pointer;
+          user-select: none;
+          box-sizing: border-box;
+          transition: border-color 0.16s ease, background 0.16s ease;
+        }
+        .user-pref-card:hover {
+          border-color: var(--primary-color, #03a9f4);
+        }
+        .pinkify-pref-card {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 10px 12px;
+          border-radius: 12px;
+          border: 1.5px solid rgba(236, 72, 153, 0.44);
+          background: linear-gradient(
+            135deg,
+            rgba(252, 231, 243, 0.42) 0%,
+            rgba(250, 232, 255, 0.42) 52%,
+            rgba(255, 237, 213, 0.36) 100%
+          );
+          cursor: pointer;
+          user-select: none;
+          box-sizing: border-box;
+          transition: border-color 0.16s ease, box-shadow 0.16s ease;
+        }
+        .pinkify-pref-card:hover {
+          border-color: #ec4899;
+          box-shadow: 0 4px 14px rgba(236, 72, 153, 0.18);
+        }
+        .pinkify-pref-copy {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+          min-width: 0;
+          flex: 1;
+        }
+        .pinkify-pref-title {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          font-size: 13.5px;
+          font-weight: 700;
+          color: var(--primary-text-color, #212121);
+        }
+        .pinkify-pref-dots {
+          display: inline-flex;
+          align-items: center;
+          gap: 3.5px;
+          flex-shrink: 0;
+        }
+        .pinkify-pref-dots span {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          display: inline-block;
+        }
+        .pinkify-pref-sub {
+          font-size: 11.5px;
+          color: var(--secondary-text-color, #727272);
+          line-height: 1.32;
+        }
+        .pinkify-checkbox {
+          width: 20px;
+          height: 20px;
+          accent-color: #ec4899;
+          cursor: pointer;
+          flex-shrink: 0;
+        }
+        .user-pref-checkbox {
+          width: 20px;
+          height: 20px;
+          accent-color: var(--primary-color, #03a9f4);
+          cursor: pointer;
+          flex-shrink: 0;
         }
         .control-row.inline {
           flex-direction: row;
@@ -1845,7 +2062,7 @@ class AisleFlowEditor extends HTMLElement {
         }
       </style>
       <div class="editor-root" data-role="editor-controls"></div>
-      <div class="editor-footer">
+      <div class="editor-footer" data-role="editor-footer">
         <button type="button" class="reset-btn" data-role="reset-defaults" data-haptic="heavy">
           Reset to Defaults
         </button>
@@ -1857,11 +2074,100 @@ class AisleFlowEditor extends HTMLElement {
     const container = this.shadowRoot.querySelector('[data-role="editor-controls"]');
 
     for (const field of EDITOR_SCHEMA) {
-      if (field.key === "title") {
-        const divider = document.createElement("hr");
-        divider.className = "editor-divider";
-        divider.dataset.adminOnly = "true";
-        container.appendChild(divider);
+      if (field.key === "history_expiration_days") {
+        const userPrefsStack = document.createElement("div");
+        userPrefsStack.className = "user-prefs-stack";
+        userPrefsStack.dataset.role = "editor-user-prefs";
+        userPrefsStack.dataset.scope = "user";
+        userPrefsStack.hidden = this.dataset?.liveDrawer !== "true";
+
+        const pinkCard = document.createElement("label");
+        pinkCard.className = "pinkify-pref-card";
+        pinkCard.dataset.role = "pinkify-pref-card";
+        pinkCard.dataset.scope = "user";
+
+        const pinkCopy = document.createElement("div");
+        pinkCopy.className = "pinkify-pref-copy";
+
+        const pinkTitleRow = document.createElement("div");
+        pinkTitleRow.className = "pinkify-pref-title";
+        const pinkTitleText = document.createElement("span");
+        pinkTitleText.textContent = '"Pink-ify" Theme';
+        const dots = document.createElement("span");
+        dots.className = "pinkify-pref-dots";
+        dots.setAttribute("aria-hidden", "true");
+        for (const hex of ["#ec4899", "#a855f7", "#f97316", "#14b8a6"]) {
+          const dot = document.createElement("span");
+          dot.style.background = hex;
+          dots.appendChild(dot);
+        }
+        pinkTitleRow.append(pinkTitleText, dots);
+
+        const pinkSub = document.createElement("div");
+        pinkSub.className = "pinkify-pref-sub";
+        pinkSub.dataset.role = "pinkify-pref-sub";
+        pinkCopy.append(pinkTitleRow, pinkSub);
+
+        const pinkCb = document.createElement("input");
+        pinkCb.type = "checkbox";
+        pinkCb.className = "pinkify-checkbox";
+        pinkCb.dataset.role = "pinkify-checkbox";
+        pinkCb.dataset.scope = "user";
+        pinkCb.dataset.haptic = "light";
+        pinkCb.setAttribute("aria-label", "Enable Pink-ify colorful theme for your account");
+        pinkCb.addEventListener("change", () => {
+          this._userPrefs.pinkify = pinkCb.checked;
+          this.dispatchEvent(
+            new CustomEvent("user-prefs-changed", {
+              detail: { pinkify: pinkCb.checked },
+              bubbles: true,
+              composed: true,
+            })
+          );
+        });
+        pinkCard.append(pinkCopy, pinkCb);
+
+        const lpCard = document.createElement("label");
+        lpCard.className = "user-pref-card";
+        lpCard.dataset.role = "last-purchased-pref-card";
+        lpCard.dataset.scope = "user";
+
+        const lpCopy = document.createElement("div");
+        lpCopy.className = "pinkify-pref-copy";
+        const lpTitle = document.createElement("div");
+        lpTitle.className = "pinkify-pref-title";
+        lpTitle.textContent = "Show Last Purchased Date on List";
+        const lpSub = document.createElement("div");
+        lpSub.className = "pinkify-pref-sub";
+        lpSub.dataset.role = "lp-pref-sub";
+        lpCopy.append(lpTitle, lpSub);
+
+        const lpCb = document.createElement("input");
+        lpCb.type = "checkbox";
+        lpCb.className = "user-pref-checkbox";
+        lpCb.dataset.role = "show-last-purchased-checkbox";
+        lpCb.dataset.scope = "user";
+        lpCb.dataset.haptic = "light";
+        lpCb.setAttribute("aria-label", "Show Last Purchased Date on List");
+        lpCb.addEventListener("change", () => {
+          this._userPrefs.showLastPurchased = lpCb.checked;
+          this.dispatchEvent(
+            new CustomEvent("user-prefs-changed", {
+              detail: { showLastPurchased: lpCb.checked },
+              bubbles: true,
+              composed: true,
+            })
+          );
+        });
+        lpCard.append(lpCopy, lpCb);
+
+        userPrefsStack.append(pinkCard, lpCard);
+        container.appendChild(userPrefsStack);
+
+        const prefsDivider = document.createElement("hr");
+        prefsDivider.className = "editor-divider";
+        prefsDivider.dataset.role = "user-prefs-divider";
+        container.appendChild(prefsDivider);
       }
 
       if (field.type === "boolean" && field.prominentCard) {
@@ -1894,7 +2200,7 @@ class AisleFlowEditor extends HTMLElement {
         masterInput.type = "checkbox";
         masterInput.id = `ctrl-${field.key}`;
         masterInput.dataset.key = field.key;
-        masterInput.dataset.role = "admin-lock-checkbox";
+        masterInput.dataset.role = "admin-lock";
         masterInput.dataset.haptic = "light";
         masterInput.addEventListener("change", () => {
           if (field.adminOnly && !this._isCurrentUserAdmin()) {
@@ -1932,7 +2238,7 @@ class AisleFlowEditor extends HTMLElement {
           subInput.type = "checkbox";
           subInput.id = `ctrl-${sub.key}`;
           subInput.dataset.key = sub.key;
-          subInput.dataset.role = "admin-sublock-checkbox";
+          subInput.dataset.role = "admin-lock";
           subInput.dataset.haptic = "light";
           subInput.addEventListener("change", () => {
             if (!this._isCurrentUserAdmin()) {
@@ -1948,11 +2254,17 @@ class AisleFlowEditor extends HTMLElement {
 
         cardGroup.append(headerLabel, sublocksWrap);
         container.appendChild(cardGroup);
+
+        const adminDivider = document.createElement("hr");
+        adminDivider.className = "editor-divider";
+        adminDivider.dataset.adminOnly = "true";
+        container.appendChild(adminDivider);
         continue;
       }
 
       const row = document.createElement("div");
       row.className = field.type === "boolean" ? "control-row inline" : "control-row";
+      row.dataset.cardSetting = "true";
       if (field.adminOnly) {
         row.dataset.adminOnly = "true";
       }
@@ -2561,6 +2873,20 @@ const CARD_STYLES = `
     background: var(--al-surface);
     color: var(--al-muted);
   }
+  .star-count-pill {
+    font-variant-numeric: tabular-nums;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: color-mix(in srgb, var(--al-warning) 16%, var(--al-surface));
+    border: 1px solid color-mix(in srgb, var(--al-warning) 42%, transparent);
+    color: var(--al-warning);
+    flex-shrink: 0;
+  }
   .store-sub {
     font-size: 12px;
     color: var(--al-muted);
@@ -2747,11 +3073,28 @@ const CARD_STYLES = `
     cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    transition: border-color 0.14s ease, background-color 0.14s ease;
+    transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.2s ease;
   }
   .item-row:hover {
     background: var(--al-surface);
     border-color: color-mix(in srgb, var(--al-accent) 40%, var(--al-border));
+  }
+  .item-row[data-starred="true"] {
+    border-inline-start: 3px solid var(--al-warning);
+    background: color-mix(in srgb, var(--al-warning) 5%, var(--al-bg));
+  }
+  .item-row[data-starred="true"]:hover {
+    background: color-mix(in srgb, var(--al-warning) 9%, var(--al-surface));
+    border-color: color-mix(in srgb, var(--al-warning) 45%, var(--al-border));
+    border-inline-start-color: var(--al-warning);
+  }
+  .item-row[data-starred="true"][data-checked="true"] {
+    border-inline-start-color: color-mix(in srgb, var(--al-warning) 48%, var(--al-border));
+    background: var(--al-bg);
+  }
+  .item-row[data-highlighted="true"] {
+    box-shadow: 0 0 0 2px var(--al-warning);
+    border-color: var(--al-warning);
   }
   :host([data-compact="true"]) .item-row {
     min-height: 44px;
@@ -2855,9 +3198,9 @@ const CARD_STYLES = `
     display: inline-flex;
     align-items: center;
     align-self: stretch;
-    gap: 2px;
+    gap: 8px;
     flex-shrink: 0;
-    padding: 0 4px 0 2px;
+    padding: 0 4px 0 4px;
     cursor: default;
   }
   .item-thumb-btn {
@@ -2894,6 +3237,47 @@ const CARD_STYLES = `
   }
   .item-thumb-btn:hover .item-thumb {
     opacity: 1;
+  }
+  .item-star-btn {
+    appearance: none;
+    min-width: 44px;
+    min-height: 44px;
+    height: 100%;
+    padding: 4px;
+    border: none;
+    background: transparent;
+    color: var(--al-muted);
+    opacity: 0.5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border-radius: 10px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    transition: color 0.14s ease, opacity 0.14s ease, background-color 0.14s ease, transform 0.12s ease;
+  }
+  :host([data-compact="true"]) .item-star-btn {
+    min-width: 40px;
+    min-height: 44px;
+  }
+  .item-star-btn:hover {
+    opacity: 0.92;
+    color: var(--al-warning);
+    background: color-mix(in srgb, var(--al-warning) 10%, transparent);
+  }
+  .item-star-btn:active {
+    transform: scale(0.92);
+  }
+  .item-star-btn[data-starred="true"] {
+    color: var(--al-warning);
+    opacity: 1;
+  }
+  .item-star-btn[data-starred="true"]:hover {
+    background: color-mix(in srgb, var(--al-warning) 14%, transparent);
+  }
+  .item-row[data-checked="true"] .item-star-btn[data-starred="true"] {
+    opacity: 0.76;
   }
   .item-edit-btn {
     appearance: none;
@@ -3056,8 +3440,344 @@ const CARD_STYLES = `
     background: var(--al-surface);
   }
 
-  /* Modals & Drawers */
-  .modal-backdrop,
+  /* Top-Layer Native Dialog Modals (MODAL-*) & Off-Canvas Settings Drawers */
+  dialog.ha-modal {
+    box-sizing: border-box;
+    padding: 0;
+    margin: auto;
+    width: min(460px, calc(100vw - 32px));
+    max-width: min(460px, calc(100vw - 32px));
+    max-height: min(85vh, calc(100dvh - 32px));
+    border: 2px solid var(--al-accent, var(--primary-color, #03a9f4));
+    border-radius: var(--ha-dialog-border-radius, var(--ha-card-border-radius, 16px));
+    background: var(--al-modal-bg, var(--card-background-color, var(--ha-card-background, #ffffff)));
+    color: var(--primary-text-color, #212121);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.28);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  dialog.ha-modal[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  dialog.ha-modal::backdrop {
+    background: var(--mdc-dialog-scrim-color, rgba(0, 0, 0, 0.6));
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  @media (max-width: 600px) {
+    dialog.ha-modal {
+      width: 100vw;
+      max-width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      max-height: 100dvh;
+      margin: 0;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+    }
+  }
+  .ha-modal-surface {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
+  }
+  .ha-modal-header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 54px;
+    padding: 8px 12px;
+    background: var(--al-modal-header-bg, transparent);
+    border-bottom: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+    flex-shrink: 0;
+  }
+  .ha-modal-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--primary-text-color, #212121);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ha-modal-actions {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .ha-modal-icon-btn {
+    appearance: none;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--secondary-text-color, #727272);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+  .ha-modal-icon-btn:hover {
+    color: var(--primary-text-color, #212121);
+    background: var(--secondary-background-color, rgba(0, 0, 0, 0.06));
+    background: color-mix(in srgb, var(--primary-text-color, #212121) 8%, transparent);
+  }
+  .ha-modal-confirm-btn {
+    appearance: none;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--primary-color, #03a9f4);
+    color: var(--text-primary-color, #ffffff);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: opacity 0.15s ease;
+  }
+  .ha-modal-confirm-btn:hover {
+    opacity: 0.9;
+  }
+  .ha-modal-confirm-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .ha-modal-icon-btn:focus-visible,
+  .ha-modal-confirm-btn:focus-visible,
+  .ha-modal-menu-item:focus-visible,
+  .item-star-btn:focus-visible,
+  .starred-remain-item:focus-visible {
+    outline: 2px solid var(--primary-color, #03a9f4);
+    outline-offset: 2px;
+  }
+  .ha-modal-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .ha-modal-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    inset-inline-end: 0;
+    z-index: 20;
+    min-width: 188px;
+    padding: 4px 0;
+    border-radius: 10px;
+    border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+    background: var(--card-background-color, var(--ha-card-background, #ffffff));
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  }
+  .ha-modal-menu[hidden] {
+    display: none !important;
+  }
+  .ha-modal-menu-divider {
+    height: 1px;
+    margin: 4px 0;
+    background: var(--divider-color, rgba(0, 0, 0, 0.12));
+  }
+  .ha-modal-menu-item {
+    appearance: none;
+    width: 100%;
+    min-height: 40px;
+    padding: 9px 14px;
+    border: none;
+    background: transparent;
+    color: var(--primary-text-color, #212121);
+    font: inherit;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    text-align: start;
+  }
+  .ha-modal-menu-item ha-icon {
+    --mdc-icon-size: 18px;
+    color: var(--secondary-text-color, #727272);
+  }
+  .ha-modal-menu-item:hover {
+    background: var(--secondary-background-color, rgba(0, 0, 0, 0.05));
+  }
+  .ha-modal-menu-item[data-destructive="true"],
+  .ha-modal-menu-item[data-destructive="true"] ha-icon {
+    color: var(--error-color, #db4437);
+  }
+
+  /* Edit Item Star Toggle & Post-Checkout Remaining Starred Items List */
+  .star-edit-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.14));
+    background: var(--secondary-background-color, #f5f5f5);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+  .star-edit-toggle[data-starred="true"] {
+    border-color: color-mix(in srgb, var(--warning-color, #ffa600) 55%, var(--divider-color, rgba(0, 0, 0, 0.14)));
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 10%, var(--secondary-background-color, #f5f5f5));
+  }
+  .star-edit-copy {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+  }
+  .star-edit-icon {
+    color: var(--secondary-text-color, #727272);
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+  .star-edit-toggle[data-starred="true"] .star-edit-icon {
+    color: var(--warning-color, #ffa600);
+  }
+  .star-edit-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .star-edit-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--primary-text-color, #212121);
+  }
+  .star-edit-sub {
+    font-size: 11.5px;
+    color: var(--secondary-text-color, #727272);
+    line-height: 1.3;
+  }
+  .star-edit-checkbox {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--warning-color, #ffa600);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .starred-remain-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border-inline-start: 3px solid var(--warning-color, #ffa600);
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 12%, var(--secondary-background-color, #f5f5f5));
+    color: var(--primary-text-color, #212121);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .starred-remain-notice-icon {
+    color: var(--warning-color, #ffa600);
+    display: inline-flex;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .starred-remain-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .starred-remain-item {
+    appearance: none;
+    width: 100%;
+    min-height: 48px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--divider-color, rgba(0, 0, 0, 0.14));
+    border-inline-start: 3px solid var(--warning-color, #ffa600);
+    background: var(--secondary-background-color, #f5f5f5);
+    color: var(--primary-text-color, #212121);
+    font: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    text-align: start;
+    box-sizing: border-box;
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+  }
+  .starred-remain-item:hover {
+    border-color: var(--warning-color, #ffa600);
+    background: color-mix(in srgb, var(--warning-color, #ffa600) 10%, var(--secondary-background-color, #f5f5f5));
+  }
+  .starred-remain-item-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1;
+  }
+  .starred-remain-star {
+    color: var(--warning-color, #ffa600);
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+  .starred-remain-item-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .starred-remain-item-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--primary-text-color, #212121);
+  }
+  .starred-remain-item-desc {
+    font-size: 12px;
+    color: var(--secondary-text-color, #727272);
+  }
+  .starred-remain-aisle-pill {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--primary-color, #03a9f4) 12%, transparent);
+    color: var(--primary-color, #03a9f4);
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
   .drawer-backdrop {
     position: absolute;
     inset: 0;
@@ -3067,54 +3787,47 @@ const CARD_STYLES = `
     pointer-events: none;
     transition: opacity 0.18s ease;
   }
-  .modal-backdrop[data-open="true"],
   .drawer-backdrop[data-open="true"] {
     opacity: 1;
     pointer-events: auto;
   }
-  .modal-sheet {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -48%) scale(0.96);
-    width: min(420px, calc(100% - 24px));
-    max-height: calc(100% - 24px);
-    z-index: 12;
-    background: var(--al-bg);
-    color: var(--al-text);
-    border: 2px solid var(--al-accent);
-    border-radius: 16px;
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.18s ease, transform 0.18s ease;
-  }
-  .modal-sheet[data-open="true"] {
-    opacity: 1;
-    pointer-events: auto;
-    transform: translate(-50%, -50%) scale(1);
-  }
-  .modal-header,
   .drawer-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 16px;
+    padding: 10px 14px;
     border-bottom: 1px solid var(--al-border);
     flex-shrink: 0;
   }
-  .modal-title,
   .drawer-title {
     font-size: 15px;
     font-weight: 500;
   }
-  .modal-body,
+  .drawer-close-btn {
+    appearance: none;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--al-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+  .drawer-close-btn:hover {
+    color: var(--al-text);
+    background: var(--al-surface);
+  }
   .drawer-body {
     flex: 1;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
     padding: 14px 16px;
     display: flex;
     flex-direction: column;
@@ -3130,8 +3843,8 @@ const CARD_STYLES = `
     font-weight: 500;
     color: var(--al-muted);
   }
-  .modal-sheet .field-label {
-    color: var(--al-accent);
+  dialog.ha-modal .field-label {
+    color: var(--al-accent, var(--primary-color, #03a9f4));
     font-weight: 600;
   }
   .text-field,
@@ -3197,7 +3910,7 @@ const CARD_STYLES = `
   .settings-drawer {
     position: absolute;
     top: 0;
-    right: 0;
+    inset-inline-end: -360px;
     bottom: 0;
     z-index: 11;
     width: min(350px, 92%);
@@ -3206,19 +3919,20 @@ const CARD_STYLES = `
     display: flex;
     flex-direction: column;
     background: var(--al-bg);
-    border-left: 1px solid var(--al-border);
+    border-inline-start: 1px solid var(--al-border);
     box-shadow: none;
     pointer-events: none;
     visibility: hidden;
-    transform: translateX(102%);
-    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.22s;
+    transform: none;
+    transition: inset-inline-end 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.22s;
   }
   .settings-drawer[data-open="true"] {
-    transform: translateX(0);
+    inset-inline-end: 0;
+    transform: none;
     box-shadow: -8px 0 28px rgba(0, 0, 0, 0.2);
     pointer-events: auto;
     visibility: visible;
-    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0s;
+    transition: inset-inline-end 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0s;
   }
   .drawer-backdrop[data-instant="true"],
   .settings-drawer[data-instant="true"] {
@@ -3384,84 +4098,42 @@ const CARD_STYLES = `
     line-height: 1.4;
   }
 
-  /* Enlarged Photo Lightbox with Pinch-to-Zoom */
-  .photo-lightbox {
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    background: rgba(0, 0, 0, 0.86);
-    display: flex;
-    flex-direction: column;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.16s ease;
-    box-sizing: border-box;
+  /* Enlarged Photo Lightbox (Native Dialog with Pinch-to-Zoom) */
+  dialog.photo-lightbox {
+    width: min(820px, calc(100vw - 24px));
+    max-width: min(820px, calc(100vw - 24px));
+    height: min(88vh, calc(100dvh - 24px));
+    max-height: min(88vh, calc(100dvh - 24px));
+    border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.18));
+    background: var(--mdc-dialog-scrim-color, rgba(0, 0, 0, 0.88));
+    color: var(--text-primary-color, #ffffff);
   }
-  .photo-lightbox[data-open="true"] {
-    opacity: 1;
-    pointer-events: auto;
+  @media (max-width: 600px) {
+    dialog.photo-lightbox {
+      width: 100vw;
+      max-width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      max-height: 100dvh;
+      border: none;
+      border-radius: 0;
+    }
   }
   .photo-lightbox-topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 16px;
-    color: #ffffff;
-    background: rgba(0, 0, 0, 0.42);
-    flex-shrink: 0;
+    color: var(--text-primary-color, #ffffff);
+    background: var(--al-lightbox-bar-bg, rgba(0, 0, 0, 0.42));
+    border-bottom: 1px solid var(--divider-color, rgba(255, 255, 255, 0.14));
     z-index: 2;
   }
   .photo-lightbox-title {
-    font-size: 15px;
-    font-weight: 500;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-width: 0;
-    flex: 1;
+    color: var(--text-primary-color, #ffffff);
   }
-  .photo-lightbox-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
+  .photo-lightbox-topbar .ha-modal-icon-btn {
+    color: var(--text-primary-color, #ffffff);
   }
-  .photo-lightbox-reset {
-    appearance: none;
-    min-height: 36px;
-    padding: 0 12px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.32);
-    background: rgba(255, 255, 255, 0.14);
-    color: #ffffff;
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
-    font-variant-numeric: tabular-nums;
-  }
-  .photo-lightbox-reset:hover {
-    background: rgba(255, 255, 255, 0.24);
-  }
-  .photo-lightbox-close {
-    appearance: none;
-    width: 44px;
-    height: 44px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    background: rgba(255, 255, 255, 0.16);
-    color: #ffffff;
-    font-size: 26px;
-    line-height: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    padding: 0;
-    transition: background-color 0.14s ease;
-  }
-  .photo-lightbox-close:hover {
-    background: rgba(255, 255, 255, 0.28);
+  .photo-lightbox-topbar .ha-modal-icon-btn:hover {
+    color: var(--text-primary-color, #ffffff);
+    background: var(--al-lightbox-btn-hover, rgba(255, 255, 255, 0.16));
   }
   .photo-lightbox-stage {
     flex: 1;
@@ -3619,6 +4291,8 @@ const CARD_STYLES = `
     --al-danger: #e11d48;
     --al-warning: #f59e0b;
     --al-info: #a855f7;
+    --al-modal-bg: linear-gradient(165deg, #fff9fc 0%, #fdf4ff 100%);
+    --al-modal-header-bg: linear-gradient(90deg, #ffe4f1 0%, #fae8ff 65%, #ffedd5 100%);
   }
   :host([data-pinkify="true"]) ha-card {
     background: linear-gradient(160deg, #fff5f9 0%, #fff0f7 48%, #faf0ff 100%);
@@ -3790,6 +4464,10 @@ const CARD_STYLES = `
     background: #fff9fc;
     border-color: #f472b6;
   }
+  :host([data-pinkify="true"]) .item-row[data-starred="true"] {
+    border-inline-start-color: #f59e0b;
+    background: linear-gradient(90deg, rgba(254, 243, 199, 0.55) 0%, rgba(255, 255, 255, 0.94) 48%);
+  }
   :host([data-pinkify="true"]) .check-circle {
     border-color: #f472b6;
   }
@@ -3815,24 +4493,13 @@ const CARD_STYLES = `
     background: linear-gradient(135deg, #10b981 0%, #14b8a6 52%, #06b6d4 100%);
     box-shadow: 0 4px 14px rgba(16, 185, 129, 0.28);
   }
-  :host([data-pinkify="true"]) .modal-sheet {
-    background: linear-gradient(165deg, #fff9fc 0%, #fdf4ff 100%);
-    border: 2px solid #ec4899;
-    border-radius: 16px;
-    box-shadow: 0 16px 40px rgba(157, 23, 77, 0.26);
-  }
-  :host([data-pinkify="true"]) .modal-sheet .field-label {
-    color: var(--al-muted);
-    font-weight: 500;
-  }
-  :host([data-pinkify="true"]) .modal-header,
   :host([data-pinkify="true"]) .drawer-header {
     background: linear-gradient(90deg, #ffe4f1 0%, #fae8ff 65%, #ffedd5 100%);
     border-bottom-color: rgba(236, 72, 153, 0.26);
   }
   :host([data-pinkify="true"]) .settings-drawer {
     background: linear-gradient(170deg, #fff8fc 0%, #fdf5ff 100%);
-    border-left-color: rgba(236, 72, 153, 0.34);
+    border-inline-start-color: rgba(236, 72, 153, 0.34);
   }
   :host([data-pinkify="true"]) .settings-drawer[data-open="true"] {
     box-shadow: -8px 0 28px rgba(157, 23, 77, 0.2);
@@ -3930,22 +4597,24 @@ class AisleFlowCard extends HTMLElement {
     this._pendingDrawerInstant = false;
     this._pendingEditorFocus = null;
     this._pendingLookupFocus = false;
+    this._highlightedItemId = null;
+    this._highlightTimer = null;
+    this._modalSubmitHandler = null;
     this._boundWindowResize = () => this._handleViewportEnvironmentChange();
-    this._boundVisibilityRefresh = () => {
-      if (
-        this.isConnected &&
-        !this._pickerPreviewMode &&
-        (typeof document === "undefined" || document.visibilityState !== "hidden")
-      ) {
-        this._handleForegroundResume();
+    this._boundPageHide = () => {
+      if (this._modalState?.kind === "starred-remaining") {
+        this._closeModal();
       }
     };
-    this._boundLightboxKeyDown = (ev) => {
-      if (ev.key === "Escape" && this._photoLightboxOpen) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        this._closePhotoLightbox();
+    this._boundVisibilityRefresh = () => {
+      if (!this.isConnected || this._pickerPreviewMode) return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        if (this._modalState?.kind === "starred-remaining") {
+          this._closeModal();
+        }
+        return;
       }
+      this._handleForegroundResume();
     };
     this._resolveAssetUrl = (relPath) => resolveAssetUrl(relPath, this._hass);
   }
@@ -4250,7 +4919,7 @@ class AisleFlowCard extends HTMLElement {
   }
 
   getCardSize() {
-    return Math.max(4, Math.round(this._getCardHeight() / 75));
+    return Math.max(4, Math.round(this._getCardHeight() / 50));
   }
 
   getGridOptions() {
@@ -4300,6 +4969,7 @@ class AisleFlowCard extends HTMLElement {
       window.addEventListener("resize", this._boundWindowResize, { passive: true });
       window.addEventListener("focus", this._boundVisibilityRefresh, { passive: true });
       window.addEventListener("pageshow", this._boundVisibilityRefresh, { passive: true });
+      window.addEventListener("pagehide", this._boundPageHide, { passive: true });
       window.addEventListener("online", this._boundVisibilityRefresh, { passive: true });
       window.requestAnimationFrame(() => {
         this._handleViewportEnvironmentChange();
@@ -4320,6 +4990,18 @@ class AisleFlowCard extends HTMLElement {
       clearTimeout(this._itemHoldTimer);
       this._itemHoldTimer = null;
     }
+    if (this._highlightTimer) {
+      clearTimeout(this._highlightTimer);
+      this._highlightTimer = null;
+    }
+    this._highlightedItemId = null;
+    for (const dlg of this.shadowRoot?.querySelectorAll("dialog[open]") || []) {
+      try {
+        dlg.close();
+      } catch (_) {}
+    }
+    this._photoLightboxOpen = false;
+    this._modalState = null;
     if (typeof document !== "undefined") {
       document.removeEventListener("visibilitychange", this._boundVisibilityRefresh);
     }
@@ -4327,8 +5009,8 @@ class AisleFlowCard extends HTMLElement {
       window.removeEventListener("resize", this._boundWindowResize);
       window.removeEventListener("focus", this._boundVisibilityRefresh);
       window.removeEventListener("pageshow", this._boundVisibilityRefresh);
+      window.removeEventListener("pagehide", this._boundPageHide);
       window.removeEventListener("online", this._boundVisibilityRefresh);
-      window.removeEventListener("keydown", this._boundLightboxKeyDown, true);
     }
     if (this._postLayoutTimer) {
       clearTimeout(this._postLayoutTimer);
@@ -4545,6 +5227,13 @@ class AisleFlowCard extends HTMLElement {
 
   _handleViewportEnvironmentChange() {
     if (!this._domBuilt || this._pickerPreviewMode) return;
+    if (
+      this.shadowRoot?.querySelector(
+        '.settings-drawer[data-open="true"]:focus-within, dialog[open]:focus-within'
+      )
+    ) {
+      return;
+    }
     const viewport = this.shadowRoot?.querySelector('[data-role="viewport"]');
     this._applyFullscreenHeight(viewport);
   }
@@ -4776,7 +5465,15 @@ class AisleFlowCard extends HTMLElement {
 
   _buildShadowDOM() {
     this.shadowRoot.innerHTML = `
-      <style>${CARD_STYLES}</style>
+      <style>
+        @media (max-width: 600px) {
+          dialog.ha-modal.ha-modal,
+          dialog.photo-lightbox.photo-lightbox {
+            border-radius: 0;
+          }
+        }
+        ${CARD_STYLES}
+      </style>
       <ha-card>
         <div class="viewport" data-role="viewport">
           <div class="picker-preview" data-role="picker-preview" aria-hidden="true">
@@ -4837,9 +5534,7 @@ class AisleFlowCard extends HTMLElement {
                   aria-label="Card Settings"
                   title="Root & Card Settings"
                 >
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
-                    <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58ZM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2Z"/>
-                  </svg>
+                  <ha-icon icon="mdi:cog" aria-hidden="true"></ha-icon>
                 </button>
               </div>
             </header>
@@ -4850,23 +5545,81 @@ class AisleFlowCard extends HTMLElement {
           </div>
         </div>
 
-        <div class="modal-backdrop" data-role="modal-backdrop" data-open="false"></div>
-        <section class="modal-sheet" data-role="modal-sheet" data-open="false" aria-modal="true">
-          <div class="modal-header">
-            <span class="modal-title" data-role="modal-title"></span>
-            <button type="button" class="action-btn" data-role="modal-close" data-haptic="light" aria-label="Close Modal">&times;</button>
-          </div>
-          <div class="modal-body" data-role="modal-body"></div>
-        </section>
+        <dialog
+          class="ha-modal"
+          data-role="modal-dialog"
+          data-modal-kind="form"
+          aria-labelledby="al-modal-title"
+        >
+          <form class="ha-modal-surface" data-role="modal-form" novalidate>
+            <header class="ha-modal-header" data-role="modal-header">
+              <button
+                type="button"
+                class="ha-modal-icon-btn"
+                data-role="modal-close"
+                data-modal-action="close"
+                data-haptic="light"
+                aria-label="Close"
+                title="Close"
+              >
+                <ha-icon icon="mdi:close" aria-hidden="true"></ha-icon>
+              </button>
+              <h2 class="ha-modal-title" id="al-modal-title" data-role="modal-title"></h2>
+              <div class="ha-modal-actions">
+                <button
+                  type="button"
+                  class="ha-modal-icon-btn"
+                  data-role="modal-overflow-btn"
+                  data-modal-action="overflow"
+                  data-haptic="light"
+                  aria-label="More options"
+                  title="More options"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  hidden
+                >
+                  <ha-icon icon="mdi:dots-horizontal" aria-hidden="true"></ha-icon>
+                </button>
+                <div
+                  class="ha-modal-menu"
+                  data-role="modal-overflow-menu"
+                  role="menu"
+                  hidden
+                ></div>
+                <button
+                  type="submit"
+                  class="ha-modal-confirm-btn"
+                  data-role="modal-confirm-btn"
+                  data-modal-action="confirm"
+                  data-haptic="light"
+                  aria-label="Save"
+                  title="Save"
+                  hidden
+                >
+                  <ha-icon icon="mdi:check" aria-hidden="true"></ha-icon>
+                </button>
+              </div>
+            </header>
+            <div class="ha-modal-body" data-role="modal-body"></div>
+          </form>
+        </dialog>
 
         <div class="drawer-backdrop" data-role="drawer-backdrop" data-open="false"></div>
         <aside class="settings-drawer" data-role="settings-drawer" data-open="false" aria-label="Root Settings Drawer">
           <div class="drawer-header">
             <span class="drawer-title" data-role="settings-drawer-title">Root & Card Settings</span>
-            <button type="button" class="action-btn" data-role="settings-close" data-haptic="light" aria-label="Close Settings">&times;</button>
+            <button
+              type="button"
+              class="drawer-close-btn"
+              data-role="settings-close"
+              data-haptic="light"
+              aria-label="Close Settings"
+              title="Close Settings"
+            >
+              <ha-icon icon="mdi:close" aria-hidden="true"></ha-icon>
+            </button>
           </div>
           <div class="drawer-body" data-role="drawer-body">
-            <div data-role="user-prefs-mount"></div>
             <div data-role="live-editor-mount"></div>
             <hr class="section-divider" data-role="history-divider" />
             <div data-role="history-manager"></div>
@@ -4876,56 +5629,71 @@ class AisleFlowCard extends HTMLElement {
         <aside class="settings-drawer" data-role="list-drawer" data-open="false" aria-label="Per-List Settings Drawer">
           <div class="drawer-header">
             <span class="drawer-title" data-role="list-drawer-title">Store Settings</span>
-            <button type="button" class="action-btn" data-role="list-drawer-close" data-haptic="light" aria-label="Close Store Settings">&times;</button>
+            <button
+              type="button"
+              class="drawer-close-btn"
+              data-role="list-drawer-close"
+              data-haptic="light"
+              aria-label="Close Store Settings"
+              title="Close Store Settings"
+            >
+              <ha-icon icon="mdi:close" aria-hidden="true"></ha-icon>
+            </button>
           </div>
           <div class="drawer-body" data-role="list-drawer-body"></div>
         </aside>
       </ha-card>
 
-      <div
-        class="photo-lightbox"
+      <dialog
+        class="ha-modal photo-lightbox"
         data-role="photo-lightbox"
-        data-open="false"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Item Photo Preview"
+        data-modal-kind="view"
+        aria-labelledby="al-lightbox-title"
       >
-        <div class="photo-lightbox-topbar">
-          <span class="photo-lightbox-title" data-role="photo-lightbox-title"></span>
-          <div class="photo-lightbox-actions">
+        <div class="ha-modal-surface">
+          <header class="ha-modal-header photo-lightbox-topbar">
             <button
               type="button"
-              class="photo-lightbox-reset"
-              data-role="photo-lightbox-reset"
-              data-haptic="light"
-              aria-label="Reset zoom"
-              hidden
-            >
-              1&times;
-            </button>
-            <button
-              type="button"
-              class="photo-lightbox-close"
+              class="ha-modal-icon-btn"
               data-role="photo-lightbox-close"
+              data-modal-action="close"
               data-haptic="light"
               aria-label="Close photo"
               title="Close"
             >
-              &times;
+              <ha-icon icon="mdi:close" aria-hidden="true"></ha-icon>
             </button>
+            <h2
+              class="ha-modal-title photo-lightbox-title"
+              id="al-lightbox-title"
+              data-role="photo-lightbox-title"
+            ></h2>
+            <div class="ha-modal-actions">
+              <button
+                type="button"
+                class="ha-modal-icon-btn"
+                data-role="photo-lightbox-reset"
+                data-haptic="light"
+                aria-label="Reset zoom"
+                title="Reset zoom"
+                hidden
+              >
+                <ha-icon icon="mdi:magnify-minus-outline" aria-hidden="true"></ha-icon>
+              </button>
+            </div>
+          </header>
+          <div class="photo-lightbox-stage" data-role="photo-lightbox-stage">
+            <img
+              class="photo-lightbox-img"
+              data-role="photo-lightbox-img"
+              data-zoomed="false"
+              data-scale="1.00"
+              alt=""
+              draggable="false"
+            />
           </div>
         </div>
-        <div class="photo-lightbox-stage" data-role="photo-lightbox-stage">
-          <img
-            class="photo-lightbox-img"
-            data-role="photo-lightbox-img"
-            data-zoomed="false"
-            data-scale="1.00"
-            alt=""
-            draggable="false"
-          />
-        </div>
-      </div>
+      </dialog>
     `;
 
     this._initHaptics();
@@ -5004,27 +5772,75 @@ class AisleFlowCard extends HTMLElement {
       this._toggleListDrawer(false);
     });
 
-    this.shadowRoot.querySelector('[data-role="modal-backdrop"]').addEventListener("click", (ev) => {
+    const modalDialog = this.shadowRoot.querySelector('[data-role="modal-dialog"]');
+    const modalForm = this.shadowRoot.querySelector('[data-role="modal-form"]');
+    const modalCloseBtn = this.shadowRoot.querySelector('[data-role="modal-close"]');
+    const overflowBtn = this.shadowRoot.querySelector('[data-role="modal-overflow-btn"]');
+    const overflowMenu = this.shadowRoot.querySelector('[data-role="modal-overflow-menu"]');
+
+    modalCloseBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       this._closeModal();
     });
 
-    this.shadowRoot.querySelector('[data-role="modal-close"]').addEventListener("click", (ev) => {
+    overflowBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
-      this._closeModal();
+      const nextOpen = Boolean(overflowMenu.hidden);
+      overflowMenu.hidden = !nextOpen;
+      overflowBtn.setAttribute("aria-expanded", String(nextOpen));
+    });
+
+    modalDialog.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (ev.target === modalDialog) {
+        this._closeModal();
+        return;
+      }
+      if (
+        overflowMenu &&
+        !overflowMenu.hidden &&
+        !ev.target?.closest?.('[data-role="modal-overflow-menu"], [data-role="modal-overflow-btn"]')
+      ) {
+        overflowMenu.hidden = true;
+        overflowBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    modalDialog.addEventListener("cancel", (ev) => {
+      if (overflowMenu && !overflowMenu.hidden) {
+        ev.preventDefault();
+        overflowMenu.hidden = true;
+        overflowBtn.setAttribute("aria-expanded", "false");
+        try {
+          overflowBtn.focus({ preventScroll: true });
+        } catch (_) {}
+      }
+    });
+
+    modalDialog.addEventListener("close", () => {
+      if (overflowMenu) {
+        overflowMenu.hidden = true;
+      }
+      overflowBtn?.setAttribute("aria-expanded", "false");
+      this._modalSubmitHandler = null;
+      if (this._modalState) {
+        this._modalState = null;
+        this._saveUiSessionState();
+      }
+    });
+
+    modalForm.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      if (typeof this._modalSubmitHandler === "function") {
+        this._modalSubmitHandler();
+      }
     });
 
     this._setupPhotoLightbox();
 
     this.shadowRoot.addEventListener("keydown", (ev) => {
       if (ev.key === "Escape") {
-        if (this._photoLightboxOpen) {
-          ev.stopPropagation();
-          this._closePhotoLightbox();
-        } else if (this._modalState) {
-          ev.stopPropagation();
-          this._closeModal();
-        } else if (this._drawerOpen || this._listDrawerOpen) {
+        if (this._drawerOpen || this._listDrawerOpen) {
           ev.stopPropagation();
           this._toggleDrawer(false);
           this._toggleListDrawer(false);
@@ -5032,6 +5848,7 @@ class AisleFlowCard extends HTMLElement {
       }
     });
 
+    hydrateFallbackHaIcons(this.shadowRoot);
     this._domBuilt = true;
   }
 
@@ -5085,10 +5902,14 @@ class AisleFlowCard extends HTMLElement {
       imgEl.dataset.zoomed = String(s > 1.02);
 
       if (s > 1.02) {
+        const label = `Reset zoom (${s.toFixed(1)}x)`;
         resetBtn.hidden = false;
-        resetBtn.textContent = `${s.toFixed(1)}\u00d7 \u00b7 Reset`;
+        resetBtn.title = label;
+        resetBtn.setAttribute("aria-label", label);
       } else {
         resetBtn.hidden = true;
+        resetBtn.title = "Reset zoom";
+        resetBtn.setAttribute("aria-label", "Reset zoom");
       }
     };
 
@@ -5115,6 +5936,18 @@ class AisleFlowCard extends HTMLElement {
 
     lightbox.addEventListener("click", (ev) => {
       ev.stopPropagation();
+      if (ev.target === lightbox) {
+        this._closePhotoLightbox();
+      }
+    });
+
+    lightbox.addEventListener("close", () => {
+      this._photoLightboxOpen = false;
+      if (typeof this._resetPhotoLightboxTransform === "function") {
+        this._resetPhotoLightboxTransform();
+      }
+      imgEl.onload = null;
+      imgEl.onerror = null;
     });
 
     for (const evtName of ["gesturestart", "gesturechange", "gestureend"]) {
@@ -5336,10 +6169,12 @@ class AisleFlowCard extends HTMLElement {
     }
 
     this._photoLightboxOpen = true;
-    lightbox.dataset.open = "true";
-
-    if (typeof window !== "undefined") {
-      window.addEventListener("keydown", this._boundLightboxKeyDown, true);
+    if (!lightbox.open) {
+      try {
+        lightbox.showModal();
+      } catch (_) {
+        lightbox.setAttribute("open", "");
+      }
     }
 
     setTimeout(() => {
@@ -5353,8 +6188,12 @@ class AisleFlowCard extends HTMLElement {
     this._photoLightboxOpen = false;
     const lightbox = this.shadowRoot?.querySelector('[data-role="photo-lightbox"]');
     const imgEl = this.shadowRoot?.querySelector('[data-role="photo-lightbox-img"]');
-    if (lightbox) {
-      lightbox.dataset.open = "false";
+    if (lightbox && lightbox.open) {
+      try {
+        lightbox.close();
+      } catch (_) {
+        lightbox.removeAttribute("open");
+      }
     }
     if (typeof this._resetPhotoLightboxTransform === "function") {
       this._resetPhotoLightboxTransform();
@@ -5362,9 +6201,6 @@ class AisleFlowCard extends HTMLElement {
     if (imgEl) {
       imgEl.onload = null;
       imgEl.onerror = null;
-    }
-    if (typeof window !== "undefined") {
-      window.removeEventListener("keydown", this._boundLightboxKeyDown, true);
     }
   }
 
@@ -5387,7 +6223,6 @@ class AisleFlowCard extends HTMLElement {
 
   _syncSettingsDrawerSections() {
     if (!this._domBuilt || !this.shadowRoot) return;
-    this._renderUserPrefsSection();
 
     const cardSettingsLocked = this._isCardSettingsLocked();
     const globalHistoryLocked = this._isGlobalHistoryLocked();
@@ -5407,23 +6242,37 @@ class AisleFlowCard extends HTMLElement {
     }
 
     if (editorMount) {
-      editorMount.hidden = cardSettingsLocked;
-      if (!cardSettingsLocked) {
-        let liveEditor = editorMount.querySelector('[data-role="live-editor"]');
-        if (!liveEditor) {
-          liveEditor = document.createElement(EDITOR_TAG);
-          liveEditor.dataset.role = "live-editor";
-          liveEditor.dataset.liveDrawer = "true";
-          liveEditor.hass = this._hass;
-          liveEditor.addEventListener("config-changed", (ev) => {
-            this._handleLiveEditorConfigChanged(ev);
-          });
-          editorMount.appendChild(liveEditor);
-        }
+      editorMount.hidden = false;
+      let liveEditor = editorMount.querySelector('[data-role="live-editor"]');
+      if (!liveEditor) {
+        liveEditor = document.createElement(EDITOR_TAG);
+        liveEditor.dataset.role = "live-editor";
         liveEditor.dataset.liveDrawer = "true";
-        liveEditor.dataset.pinkify = String(Boolean(this._userPinkify));
         liveEditor.hass = this._hass;
-        liveEditor.setConfig(this._config);
+        liveEditor.addEventListener("config-changed", (ev) => {
+          this._handleLiveEditorConfigChanged(ev);
+        });
+        liveEditor.addEventListener("user-prefs-changed", (ev) => {
+          const detail = ev.detail || {};
+          if (typeof detail.pinkify === "boolean") {
+            this._saveUserPinkify(detail.pinkify);
+          }
+          if (typeof detail.showLastPurchased === "boolean") {
+            this._saveUserShowLastPurchasedOnList(detail.showLastPurchased);
+          }
+        });
+        editorMount.appendChild(liveEditor);
+      }
+      liveEditor.dataset.liveDrawer = "true";
+      liveEditor.dataset.pinkify = String(Boolean(this._userPinkify));
+      liveEditor.hass = this._hass;
+      liveEditor.setConfig(this._config);
+      if (typeof liveEditor.setUserPrefs === "function") {
+        liveEditor.setUserPrefs({
+          userName: this._getCurrentUserName(),
+          pinkify: Boolean(this._userPinkify),
+          showLastPurchased: Boolean(this._userShowLastPurchasedOnList),
+        });
       }
     }
 
@@ -5436,91 +6285,6 @@ class AisleFlowCard extends HTMLElement {
         this._renderHistoryManager();
       }
     }
-  }
-
-  _renderUserPrefsSection() {
-    const mount = this.shadowRoot?.querySelector('[data-role="user-prefs-mount"]');
-    if (!mount) return;
-    mount.innerHTML = "";
-
-    const stack = document.createElement("div");
-    stack.className = "user-prefs-stack";
-
-    const labelCard = document.createElement("label");
-    labelCard.className = "pinkify-pref-card";
-    labelCard.dataset.role = "pinkify-pref-card";
-
-    const copy = document.createElement("div");
-    copy.className = "pinkify-pref-copy";
-
-    const titleRow = document.createElement("div");
-    titleRow.className = "pinkify-pref-title";
-
-    const titleText = document.createElement("span");
-    titleText.textContent = '"Pink-ify" Theme';
-
-    const dots = document.createElement("span");
-    dots.className = "pinkify-pref-dots";
-    dots.setAttribute("aria-hidden", "true");
-    for (const hex of ["#ec4899", "#a855f7", "#f97316", "#14b8a6"]) {
-      const dot = document.createElement("span");
-      dot.style.background = hex;
-      dots.appendChild(dot);
-    }
-
-    titleRow.append(titleText, dots);
-
-    const sub = document.createElement("div");
-    sub.className = "pinkify-pref-sub";
-    sub.textContent = `Personal to ${this._getCurrentUserName()} \u00b7 Overrides HA theme with a colorful pink palette`;
-
-    copy.append(titleRow, sub);
-
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.className = "pinkify-checkbox";
-    checkbox.dataset.role = "pinkify-checkbox";
-    checkbox.dataset.haptic = "light";
-    checkbox.setAttribute("aria-label", "Enable Pink-ify colorful theme for your account");
-    checkbox.checked = Boolean(this._userPinkify);
-    checkbox.addEventListener("change", () => {
-      this._saveUserPinkify(checkbox.checked);
-    });
-
-    labelCard.append(copy, checkbox);
-
-    const lastPurchCard = document.createElement("label");
-    lastPurchCard.className = "user-pref-card";
-    lastPurchCard.dataset.role = "last-purchased-pref-card";
-
-    const lpCopy = document.createElement("div");
-    lpCopy.className = "pinkify-pref-copy";
-
-    const lpTitle = document.createElement("div");
-    lpTitle.className = "pinkify-pref-title";
-    lpTitle.textContent = "Show Last Purchased Date on List";
-
-    const lpSub = document.createElement("div");
-    lpSub.className = "pinkify-pref-sub";
-    lpSub.textContent = `Personal to ${this._getCurrentUserName()} \u00b7 Shows (date) after purchased item names`;
-
-    lpCopy.append(lpTitle, lpSub);
-
-    const lpCheckbox = document.createElement("input");
-    lpCheckbox.type = "checkbox";
-    lpCheckbox.className = "user-pref-checkbox";
-    lpCheckbox.dataset.role = "show-last-purchased-checkbox";
-    lpCheckbox.dataset.haptic = "light";
-    lpCheckbox.setAttribute("aria-label", "Show Last Purchased Date on List");
-    lpCheckbox.checked = Boolean(this._userShowLastPurchasedOnList);
-    lpCheckbox.addEventListener("change", () => {
-      this._saveUserShowLastPurchasedOnList(lpCheckbox.checked);
-    });
-
-    lastPurchCard.append(lpCopy, lpCheckbox);
-
-    stack.append(labelCard, lastPurchCard);
-    mount.appendChild(stack);
   }
 
   _toggleListDrawer(open) {
@@ -5873,6 +6637,19 @@ class AisleFlowCard extends HTMLElement {
       const pending = this._pendingEditModal;
       this._pendingEditModal = null;
       this._openItemEditModal(pending.storeId, pending.itemId);
+    } else if (
+      this._modalState?.kind === "starred-remaining" &&
+      this._modalState.storeId
+    ) {
+      const modalStore = this._getStoreById(this._modalState.storeId);
+      const stillRemaining = modalStore
+        ? modalStore.items.filter((it) => !it.checked && Boolean(it.starred))
+        : [];
+      if (stillRemaining.length === 0) {
+        this._closeModal();
+      } else {
+        this._openRemainingStarredModal(modalStore.id);
+      }
     }
     if (this._drawerOpen) {
       this._syncSettingsDrawerSections();
@@ -6422,15 +7199,13 @@ class AisleFlowCard extends HTMLElement {
   }
 
   _syncUserPrefsControls() {
-    const pinkifyInput = this.shadowRoot?.querySelector('[data-role="pinkify-checkbox"]');
-    if (pinkifyInput) {
-      pinkifyInput.checked = Boolean(this._userPinkify);
-    }
-    const showLpInput = this.shadowRoot?.querySelector(
-      '[data-role="show-last-purchased-checkbox"]'
-    );
-    if (showLpInput) {
-      showLpInput.checked = Boolean(this._userShowLastPurchasedOnList);
+    const liveEditor = this.shadowRoot?.querySelector('[data-role="live-editor"]');
+    if (liveEditor && typeof liveEditor.setUserPrefs === "function") {
+      liveEditor.setUserPrefs({
+        userName: this._getCurrentUserName(),
+        pinkify: Boolean(this._userPinkify),
+        showLastPurchased: Boolean(this._userShowLastPurchasedOnList),
+      });
     }
   }
 
@@ -6529,7 +7304,7 @@ class AisleFlowCard extends HTMLElement {
     ) {
       return "";
     }
-    if (rawUrl.startsWith("data:") || /^https?:/i.test(rawUrl)) {
+    if (/^data:image\//i.test(rawUrl) || /^https?:/i.test(rawUrl)) {
       return rawUrl;
     }
     if (typeof this._hass?.hassUrl === "function") {
@@ -6914,6 +7689,7 @@ class AisleFlowCard extends HTMLElement {
       aisle_id: resolvedAisle,
       image: image ? deepClone(image) : historyMatch?.image ? deepClone(historyMatch.image) : null,
       checked: false,
+      starred: false,
     };
 
     store.items.push(newItem);
@@ -6942,6 +7718,88 @@ class AisleFlowCard extends HTMLElement {
       checked: item.checked,
     });
     this._renderActiveView();
+  }
+
+  _toggleItemStarred(store, itemId) {
+    const item = store?.items?.find((it) => it.id === itemId);
+    if (!item) return;
+    item.starred = !Boolean(item.starred);
+    this._dispatchStoreMutation("toggle_item_star", {
+      store_id: store.id,
+      item_id: item.id,
+      starred: item.starred,
+    });
+    this._renderActiveView();
+  }
+
+  _clearStoreStars(storeId, itemIds = null) {
+    const store = this._getStoreById(storeId);
+    if (!store) return;
+    const idFilter = Array.isArray(itemIds) ? new Set(itemIds.map(String)) : null;
+    let changed = false;
+    for (const it of store.items) {
+      if ((!idFilter || idFilter.has(it.id)) && Boolean(it.starred)) {
+        it.starred = false;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    const payload = { store_id: store.id };
+    if (Array.isArray(itemIds)) {
+      payload.item_ids = itemIds.map(String);
+    }
+    this._dispatchStoreMutation("clear_store_stars", payload);
+    this._renderActiveView();
+  }
+
+  _scrollToAndHighlightItem(itemId) {
+    if (!itemId || !this.shadowRoot) return;
+    const mainScroll = this.shadowRoot.querySelector('[data-role="main-scroll"]');
+    if (!mainScroll) return;
+    let targetRow = null;
+    for (const row of mainScroll.querySelectorAll(".item-row[data-item-id]")) {
+      if (row.dataset.itemId === itemId) {
+        targetRow = row;
+        break;
+      }
+    }
+    if (!targetRow) return;
+
+    if (this._highlightTimer) {
+      clearTimeout(this._highlightTimer);
+      this._highlightTimer = null;
+    }
+    for (const prev of mainScroll.querySelectorAll('.item-row[data-highlighted="true"]')) {
+      delete prev.dataset.highlighted;
+    }
+    this._highlightedItemId = itemId;
+    targetRow.dataset.highlighted = "true";
+
+    try {
+      const scrollRect = mainScroll.getBoundingClientRect();
+      const rowRect = targetRow.getBoundingClientRect();
+      const targetTop = Math.max(
+        0,
+        mainScroll.scrollTop +
+          (rowRect.top - scrollRect.top) -
+          Math.max(24, (scrollRect.height - rowRect.height) * 0.32)
+      );
+      mainScroll.scrollTo({ top: targetTop, behavior: "smooth" });
+    } catch (_) {
+      try {
+        targetRow.scrollIntoView({ behavior: "smooth", block: "center" });
+      } catch (_err) {}
+    }
+
+    this._highlightTimer = setTimeout(() => {
+      this._highlightTimer = null;
+      if (this._highlightedItemId === itemId) {
+        this._highlightedItemId = null;
+      }
+      for (const row of this.shadowRoot?.querySelectorAll('.item-row[data-highlighted="true"]') || []) {
+        delete row.dataset.highlighted;
+      }
+    }, 1800);
   }
 
   _checkoutStore(store) {
@@ -6999,6 +7857,7 @@ class AisleFlowCard extends HTMLElement {
     };
 
     store.items = store.items.filter((it) => !it.checked);
+    const remainingStarred = store.items.filter((it) => !it.checked && Boolean(it.starred));
 
     if (this._undoTimer) {
       clearTimeout(this._undoTimer);
@@ -7019,10 +7878,18 @@ class AisleFlowCard extends HTMLElement {
       purchased_at: now,
     });
     this._renderActiveView();
+
+    if (remainingStarred.length > 0) {
+      this._haptic("warning");
+      this._openRemainingStarredModal(store.id);
+    }
   }
 
   _undoLastCheckout() {
     if (!this._undoBatch) return;
+    if (this._modalState?.kind === "starred-remaining") {
+      this._closeModal();
+    }
     const batch = deepClone(this._undoBatch);
     const store = this._getStoreById(batch.storeId);
     const restoredKeys = new Set();
@@ -7037,6 +7904,7 @@ class AisleFlowCard extends HTMLElement {
       for (const restored of deepClone(batch.items || [])) {
         if (!existingIds.has(restored.id)) {
           restored.aisle_id = this._resolveAisleForStore(store, restored.aisle_id);
+          restored.starred = Boolean(restored.starred);
           store.items.push(restored);
         }
       }
@@ -7655,6 +8523,9 @@ class AisleFlowCard extends HTMLElement {
 
     stores.forEach((store, idx) => {
       const uncheckedCount = store.items.filter((it) => !it.checked).length;
+      const uncheckedStarredCount = store.items.filter(
+        (it) => !it.checked && Boolean(it.starred)
+      ).length;
       const checkedCount = store.items.length - uncheckedCount;
 
       const row = document.createElement("div");
@@ -7706,6 +8577,20 @@ class AisleFlowCard extends HTMLElement {
       pill.textContent = String(uncheckedCount);
 
       nameRow.append(nameEl, pill);
+
+      if (uncheckedStarredCount > 0) {
+        const starPill = document.createElement("span");
+        starPill.className = "star-count-pill";
+        starPill.dataset.role = "store-star-pill";
+        starPill.title = `${uncheckedStarredCount} starred item${
+          uncheckedStarredCount === 1 ? "" : "s"
+        } for this trip`;
+        starPill.append(
+          createMdiIconElement("mdi:star", 12),
+          document.createTextNode(String(uncheckedStarredCount))
+        );
+        nameRow.appendChild(starPill);
+      }
 
       const subEl = document.createElement("span");
       subEl.className = "store-sub";
@@ -7811,6 +8696,9 @@ class AisleFlowCard extends HTMLElement {
     backBtn.textContent = "\u2039";
     backBtn.style.fontSize = "20px";
     backBtn.addEventListener("click", () => {
+      if (this._modalState?.kind === "starred-remaining") {
+        this._closeModal();
+      }
       this._activeStoreId = null;
       this._activeLookupQuery = "";
       this._lastKnownScrollTop = 0;
@@ -7831,12 +8719,29 @@ class AisleFlowCard extends HTMLElement {
     titleEl.textContent = store.name;
 
     const uncheckedCount = store.items.filter((it) => !it.checked).length;
+    const uncheckedStarredCount = store.items.filter(
+      (it) => !it.checked && Boolean(it.starred)
+    ).length;
     const listCountPill = document.createElement("span");
     listCountPill.className = `count-pill${uncheckedCount === 0 ? " zero" : ""}`;
     listCountPill.dataset.role = "list-count-pill";
     listCountPill.textContent = String(uncheckedCount);
 
     topbarLeft.append(backBtn, storeIconEl, titleEl, listCountPill);
+
+    if (uncheckedStarredCount > 0) {
+      const listStarPill = document.createElement("span");
+      listStarPill.className = "star-count-pill";
+      listStarPill.dataset.role = "list-star-pill";
+      listStarPill.title = `${uncheckedStarredCount} starred item${
+        uncheckedStarredCount === 1 ? "" : "s"
+      } remaining for this trip`;
+      listStarPill.append(
+        createMdiIconElement("mdi:star", 12),
+        document.createTextNode(String(uncheckedStarredCount))
+      );
+      topbarLeft.appendChild(listStarPill);
+    }
 
     reorderBtn.hidden = true;
     createBtn.hidden = true;
@@ -7880,9 +8785,12 @@ class AisleFlowCard extends HTMLElement {
       if (!group || group.length === 0) continue;
       renderedAnyAisle = true;
 
-      group.sort((a, b) =>
-        a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
-      );
+      group.sort((a, b) => {
+        const aStar = Boolean(a.starred);
+        const bStar = Boolean(b.starred);
+        if (aStar !== bStar) return aStar ? -1 : 1;
+        return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+      });
 
       const section = document.createElement("section");
       section.className = "aisle-section";
@@ -7894,10 +8802,15 @@ class AisleFlowCard extends HTMLElement {
       section.appendChild(header);
 
       for (const item of group) {
+        const isStarred = Boolean(item.starred);
         const row = document.createElement("div");
         row.className = "item-row";
         row.dataset.itemId = item.id;
         row.dataset.checked = String(Boolean(item.checked));
+        row.dataset.starred = String(isStarred);
+        if (this._highlightedItemId === item.id) {
+          row.dataset.highlighted = "true";
+        }
 
         const checkBtn = document.createElement("button");
         checkBtn.type = "button";
@@ -7963,6 +8876,9 @@ class AisleFlowCard extends HTMLElement {
         const trailing = document.createElement("div");
         trailing.className = "item-trailing";
         trailing.dataset.role = "item-trailing";
+        trailing.addEventListener("pointerdown", (ev) => {
+          ev.stopPropagation();
+        });
         trailing.addEventListener("click", (ev) => {
           ev.stopPropagation();
         });
@@ -7994,6 +8910,27 @@ class AisleFlowCard extends HTMLElement {
 
           trailing.appendChild(thumbBtn);
         }
+
+        const starBtn = document.createElement("button");
+        starBtn.type = "button";
+        starBtn.className = "item-star-btn";
+        starBtn.dataset.role = "item-star-btn";
+        starBtn.dataset.starred = String(isStarred);
+        starBtn.dataset.haptic = "light";
+        starBtn.setAttribute("aria-pressed", String(isStarred));
+        const starLabel = isStarred
+          ? `Unstar ${item.name}`
+          : `Star ${item.name} for this trip`;
+        starBtn.setAttribute("aria-label", starLabel);
+        starBtn.title = starLabel;
+        starBtn.appendChild(
+          createMdiIconElement(isStarred ? "mdi:star" : "mdi:star-outline", 20)
+        );
+        starBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          this._toggleItemStarred(store, item.id);
+        });
+        trailing.appendChild(starBtn);
 
         const editBtn = document.createElement("button");
         editBtn.type = "button";
@@ -8033,7 +8970,7 @@ class AisleFlowCard extends HTMLElement {
             ev.target &&
             typeof ev.target.closest === "function" &&
             ev.target.closest(
-              ".item-trailing, .item-thumb-btn, .item-edit-btn, .item-check-btn"
+              ".item-trailing, .item-star-btn, .item-thumb-btn, .item-edit-btn, .item-check-btn"
             )
           ) {
             return;
@@ -8070,7 +9007,7 @@ class AisleFlowCard extends HTMLElement {
             ev.target &&
             typeof ev.target.closest === "function" &&
             ev.target.closest(
-              ".item-trailing, .item-thumb-btn, .item-edit-btn, .item-check-btn"
+              ".item-trailing, .item-star-btn, .item-thumb-btn, .item-edit-btn, .item-check-btn"
             )
           ) {
             return;
@@ -8132,8 +9069,15 @@ class AisleFlowCard extends HTMLElement {
 
     checkoutBtn.appendChild(createMdiIconElement("mdi:cart-check", 20));
     const checkoutLabel = document.createElement("span");
-    checkoutLabel.textContent =
-      checkedCount > 0 ? `Checkout (${checkedCount})` : "Checkout";
+    checkoutLabel.dataset.role = "checkout-label";
+    if (checkedCount > 0) {
+      checkoutLabel.textContent =
+        uncheckedStarredCount > 0
+          ? `Checkout (${checkedCount}) \u00b7 \u2605 ${uncheckedStarredCount} starred left`
+          : `Checkout (${checkedCount})`;
+    } else {
+      checkoutLabel.textContent = "Checkout";
+    }
     checkoutBtn.appendChild(checkoutLabel);
 
     checkoutBtn.addEventListener("click", () => {
@@ -8171,29 +9115,126 @@ class AisleFlowCard extends HTMLElement {
 
   /* ------------------------------ Modals ----------------------------------- */
 
-  _openModal(title, buildBodyFn, { kind = "default", storeId = null, itemId = null } = {}) {
-    this._modalState = { title, kind, storeId, itemId };
-    const backdrop = this.shadowRoot.querySelector('[data-role="modal-backdrop"]');
-    const sheet = this.shadowRoot.querySelector('[data-role="modal-sheet"]');
+  _openModal(
+    title,
+    buildBodyFn,
+    {
+      kind = "default",
+      modalKind = "view",
+      storeId = null,
+      itemId = null,
+      confirmLabel = "Save",
+      onSubmit = null,
+      menuItems = [],
+    } = {}
+  ) {
+    this._modalState = { title, kind, modalKind, storeId, itemId };
+    const dialog = this.shadowRoot.querySelector('[data-role="modal-dialog"]');
     const titleEl = this.shadowRoot.querySelector('[data-role="modal-title"]');
     const bodyEl = this.shadowRoot.querySelector('[data-role="modal-body"]');
+    const confirmBtn = this.shadowRoot.querySelector('[data-role="modal-confirm-btn"]');
+    const overflowBtn = this.shadowRoot.querySelector('[data-role="modal-overflow-btn"]');
+    const overflowMenu = this.shadowRoot.querySelector('[data-role="modal-overflow-menu"]');
+    if (!dialog || !titleEl || !bodyEl) return;
 
-    sheet.dataset.modalKind = kind;
+    dialog.dataset.modalKind = modalKind;
+    dialog.dataset.modalView = kind;
+    this._modalSubmitHandler =
+      modalKind === "form" && typeof onSubmit === "function" ? onSubmit : null;
+
+    if (confirmBtn) {
+      confirmBtn.hidden = modalKind !== "form";
+      confirmBtn.title = confirmLabel;
+      confirmBtn.setAttribute("aria-label", confirmLabel);
+    }
+
+    if (overflowMenu && overflowBtn) {
+      overflowMenu.innerHTML = "";
+      overflowMenu.hidden = true;
+      overflowBtn.setAttribute("aria-expanded", "false");
+      if (Array.isArray(menuItems) && menuItems.length > 0) {
+        overflowBtn.hidden = false;
+        let sawNonDestructive = false;
+        let addedDivider = false;
+        for (const mi of menuItems) {
+          if (!mi || !mi.label) continue;
+          if (mi.destructive && sawNonDestructive && !addedDivider) {
+            const divider = document.createElement("div");
+            divider.className = "ha-modal-menu-divider";
+            divider.setAttribute("role", "separator");
+            overflowMenu.appendChild(divider);
+            addedDivider = true;
+          }
+          if (!mi.destructive) {
+            sawNonDestructive = true;
+          }
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "ha-modal-menu-item";
+          btn.setAttribute("role", "menuitem");
+          if (mi.action) {
+            btn.dataset.menuAction = String(mi.action);
+          }
+          if (mi.destructive) {
+            btn.dataset.destructive = "true";
+          }
+          btn.dataset.haptic = mi.haptic || (mi.destructive ? "heavy" : "light");
+          if (mi.icon) {
+            const iconEl = document.createElement("ha-icon");
+            iconEl.setAttribute("icon", mi.icon);
+            iconEl.setAttribute("aria-hidden", "true");
+            btn.appendChild(iconEl);
+          }
+          const textSpan = document.createElement("span");
+          textSpan.textContent = String(mi.label);
+          btn.appendChild(textSpan);
+          btn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            overflowMenu.hidden = true;
+            overflowBtn.setAttribute("aria-expanded", "false");
+            if (typeof mi.onSelect === "function") {
+              mi.onSelect();
+            }
+          });
+          overflowMenu.appendChild(btn);
+        }
+        hydrateFallbackHaIcons(overflowMenu);
+      } else {
+        overflowBtn.hidden = true;
+      }
+    }
+
     titleEl.textContent = title;
     bodyEl.innerHTML = "";
     buildBodyFn(bodyEl);
 
-    backdrop.dataset.open = "true";
-    sheet.dataset.open = "true";
+    if (!dialog.open) {
+      try {
+        dialog.showModal();
+      } catch (_) {
+        dialog.setAttribute("open", "");
+      }
+    }
     this._saveUiSessionState();
   }
 
   _closeModal() {
     this._modalState = null;
-    const backdrop = this.shadowRoot.querySelector('[data-role="modal-backdrop"]');
-    const sheet = this.shadowRoot.querySelector('[data-role="modal-sheet"]');
-    if (backdrop) backdrop.dataset.open = "false";
-    if (sheet) sheet.dataset.open = "false";
+    this._modalSubmitHandler = null;
+    const dialog = this.shadowRoot?.querySelector('[data-role="modal-dialog"]');
+    const overflowBtn = this.shadowRoot?.querySelector('[data-role="modal-overflow-btn"]');
+    const overflowMenu = this.shadowRoot?.querySelector('[data-role="modal-overflow-menu"]');
+    if (overflowMenu) {
+      overflowMenu.hidden = true;
+    }
+    overflowBtn?.setAttribute("aria-expanded", "false");
+    if (dialog && dialog.open) {
+      try {
+        dialog.close();
+      } catch (_) {
+        dialog.removeAttribute("open");
+      }
+    }
     this._saveUiSessionState();
   }
 
@@ -8276,6 +9317,7 @@ class AisleFlowCard extends HTMLElement {
   _openCreateStoreModal() {
     let storeName = "";
     let storeIcon = "mdi:cart-outline";
+    let nameInputRef = null;
 
     this._openModal(
       "Create Store List",
@@ -8288,37 +9330,32 @@ class AisleFlowCard extends HTMLElement {
         const nameInput = document.createElement("input");
         nameInput.type = "text";
         nameInput.className = "text-field";
+        nameInput.dataset.role = "create-store-name-input";
         nameInput.placeholder = "e.g., Trader Joe's, Target, Hardware Store";
         nameInput.addEventListener("input", () => {
           storeName = nameInput.value;
         });
+        nameInputRef = nameInput;
         nameGroup.append(nameLabel, nameInput);
 
         const iconGroup = this._buildIconPickerField(storeIcon, (next) => {
           storeIcon = next;
         });
 
-        const actions = document.createElement("div");
-        actions.className = "btn-row";
-        const cancelBtn = document.createElement("button");
-        cancelBtn.type = "button";
-        cancelBtn.className = "action-btn";
-        cancelBtn.dataset.haptic = "light";
-        cancelBtn.textContent = "Cancel";
-        cancelBtn.addEventListener("click", () => this._closeModal());
-
-        const createBtn = document.createElement("button");
-        createBtn.type = "button";
-        createBtn.className = "action-btn primary";
-        createBtn.textContent = "Create List";
-        createBtn.addEventListener("click", () => {
+        body.append(nameGroup, iconGroup);
+        setTimeout(() => nameInput.focus(), 30);
+      },
+      {
+        kind: "create-store",
+        modalKind: "form",
+        confirmLabel: "Create Store List",
+        onSubmit: () => {
           const clean = storeName.trim();
           if (!clean || this._isListCreationLocked()) {
             this._haptic("warning");
-            nameInput.focus();
+            nameInputRef?.focus();
             return;
           }
-          this._haptic("light");
           const newStore = normalizeStoreList({
             id: generateEntityId("store"),
             name: clean,
@@ -8338,13 +9375,8 @@ class AisleFlowCard extends HTMLElement {
           });
           this._closeModal();
           this._renderActiveView();
-        });
-
-        actions.append(cancelBtn, createBtn);
-        body.append(nameGroup, iconGroup, actions);
-        setTimeout(() => nameInput.focus(), 30);
-      },
-      { kind: "create-store" }
+        },
+      }
     );
   }
 
@@ -8387,7 +9419,7 @@ class AisleFlowCard extends HTMLElement {
         body.append(banner, qtyGroup, lookupWrap);
         setTimeout(() => input.focus(), 30);
       },
-      { kind: "quick-add" }
+      { kind: "quick-add", modalKind: "view" }
     );
   }
 
@@ -8397,223 +9429,425 @@ class AisleFlowCard extends HTMLElement {
     if (!store || !item) return;
 
     let draftImage = item.image ? deepClone(item.image) : null;
+    let draftStarred = Boolean(item.starred);
     const previousImageId = item.image?.image_id || null;
+    let nameInputRef = null;
+    let qtyCtrlRef = null;
+    let descInputRef = null;
+    let aisleSelectRef = null;
 
-    this._openModal("Edit Item", (body) => {
-      const nameGroup = document.createElement("div");
-      nameGroup.className = "field-group";
-      const nameLabel = document.createElement("label");
-      nameLabel.className = "field-label";
-      nameLabel.textContent = "Item Name";
-      const nameInput = document.createElement("input");
-      nameInput.type = "text";
-      nameInput.className = "text-field";
-      nameInput.value = item.name;
+    this._openModal(
+      "Edit Item",
+      (body) => {
+        const nameGroup = document.createElement("div");
+        nameGroup.className = "field-group";
+        const nameLabel = document.createElement("label");
+        nameLabel.className = "field-label";
+        nameLabel.textContent = "Item Name";
+        const nameInput = document.createElement("input");
+        nameInput.type = "text";
+        nameInput.className = "text-field";
+        nameInput.dataset.role = "edit-item-name-input";
+        nameInput.value = item.name;
+        nameInputRef = nameInput;
 
-      const lastPurchasedMeta = document.createElement("div");
-      lastPurchasedMeta.className = "edit-item-last-purchased";
-      lastPurchasedMeta.dataset.role = "edit-item-last-purchased";
-      const syncLastPurchasedMeta = (candidateName) => {
-        const lookupName = String(candidateName || "").trim() || item.name;
-        const lpTs = this._getLastPurchasedTimestampForName(lookupName);
-        const formatted = lpTs ? formatPurchaseDate(lpTs, this._hass) : null;
-        lastPurchasedMeta.textContent = formatted
-          ? `Last purchased: ${formatted}`
-          : "Last purchased: Never";
-      };
-      syncLastPurchasedMeta(item.name);
-      nameInput.addEventListener("input", () => {
-        syncLastPurchasedMeta(nameInput.value);
-      });
+        const lastPurchasedMeta = document.createElement("div");
+        lastPurchasedMeta.className = "edit-item-last-purchased";
+        lastPurchasedMeta.dataset.role = "edit-item-last-purchased";
+        const syncLastPurchasedMeta = (candidateName) => {
+          const lookupName = String(candidateName || "").trim() || item.name;
+          const lpTs = this._getLastPurchasedTimestampForName(lookupName);
+          const formatted = lpTs ? formatPurchaseDate(lpTs, this._hass) : null;
+          lastPurchasedMeta.textContent = formatted
+            ? `Last purchased: ${formatted}`
+            : "Last purchased: Never";
+        };
+        syncLastPurchasedMeta(item.name);
+        nameInput.addEventListener("input", () => {
+          syncLastPurchasedMeta(nameInput.value);
+        });
 
-      nameGroup.append(nameLabel, nameInput, lastPurchasedMeta);
+        nameGroup.append(nameLabel, nameInput, lastPurchasedMeta);
 
-      const qtyGroup = document.createElement("div");
-      qtyGroup.className = "field-group";
-      const qtyLabel = document.createElement("label");
-      qtyLabel.className = "field-label";
-      qtyLabel.textContent = "Quantity";
-      const qtyCtrl = this._buildQuantityControl({ value: item.quantity || "1" });
-      qtyGroup.append(qtyLabel, qtyCtrl.element);
+        const starToggleLabel = document.createElement("label");
+        starToggleLabel.className = "star-edit-toggle";
+        starToggleLabel.dataset.role = "edit-item-star-toggle";
+        starToggleLabel.dataset.starred = String(draftStarred);
 
-      const descGroup = document.createElement("div");
-      descGroup.className = "field-group";
-      const descLabel = document.createElement("label");
-      descLabel.className = "field-label";
-      descLabel.textContent = "Notes / Description";
-      const descInput = document.createElement("input");
-      descInput.type = "text";
-      descInput.className = "text-field";
-      descInput.placeholder = "Brand, size, ripeness notes...";
-      descInput.value = item.description || "";
-      descGroup.append(descLabel, descInput);
+        const starCopy = document.createElement("div");
+        starCopy.className = "star-edit-copy";
 
-      const aisleGroup = document.createElement("div");
-      aisleGroup.className = "field-group";
-      const aisleLabel = document.createElement("label");
-      aisleLabel.className = "field-label";
-      aisleLabel.textContent = "Aisle";
-      const aisleSelect = document.createElement("select");
-      aisleSelect.className = "select-field";
-      for (const aisle of store.visible_aisles) {
-        const opt = document.createElement("option");
-        opt.value = aisle.id;
-        opt.textContent = aisle.name;
-        if (aisle.id === item.aisle_id) opt.selected = true;
-        aisleSelect.appendChild(opt);
-      }
-      aisleSelect.addEventListener("change", () => {
-        this._haptic("selection");
-      });
-      aisleGroup.append(aisleLabel, aisleSelect);
+        const starIconWrap = document.createElement("span");
+        starIconWrap.className = "star-edit-icon";
+        const syncStarIcon = () => {
+          starIconWrap.innerHTML = "";
+          starIconWrap.appendChild(
+            createMdiIconElement(draftStarred ? "mdi:star" : "mdi:star-outline", 20)
+          );
+        };
+        syncStarIcon();
 
-      const photoGroup = document.createElement("div");
-      photoGroup.className = "field-group";
-      const photoLabel = document.createElement("label");
-      photoLabel.className = "field-label";
-      photoLabel.textContent = "Item Photo (auto-compressed <= 600px)";
-      const photoRow = document.createElement("div");
-      photoRow.className = "btn-row";
-      photoRow.style.justifyContent = "flex-start";
+        const starText = document.createElement("div");
+        starText.className = "star-edit-text";
+        const starTitle = document.createElement("span");
+        starTitle.className = "star-edit-title";
+        starTitle.textContent = "Star for this trip";
+        const starSub = document.createElement("span");
+        starSub.className = "star-edit-sub";
+        starSub.textContent = "Pins item to top of aisle \u00b7 Session-only (never saved in history)";
+        starText.append(starTitle, starSub);
+        starCopy.append(starIconWrap, starText);
 
-      const previewImg = document.createElement("img");
-      previewImg.className = "item-thumb";
-      previewImg.style.cssText = "width:52px;height:52px;cursor:zoom-in;";
-      previewImg.title = "Click to enlarge photo";
-      previewImg.addEventListener("error", () => {
-        this._handleSignedImageError(draftImage);
-      });
-      const initialPreviewSrc = this._resolveImageDisplayUrl(draftImage);
-      previewImg.hidden = !initialPreviewSrc;
-      if (initialPreviewSrc) {
-        previewImg.src = initialPreviewSrc;
-      }
-      previewImg.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        if (draftImage?.url) {
-          this._haptic("light");
-          this._openPhotoLightbox({
-            name: nameInput.value.trim() || item.name,
-            image: draftImage,
-          });
+        const starCheckbox = document.createElement("input");
+        starCheckbox.type = "checkbox";
+        starCheckbox.className = "star-edit-checkbox";
+        starCheckbox.dataset.role = "edit-item-star-checkbox";
+        starCheckbox.dataset.haptic = "light";
+        starCheckbox.checked = draftStarred;
+        starCheckbox.addEventListener("change", () => {
+          draftStarred = Boolean(starCheckbox.checked);
+          starToggleLabel.dataset.starred = String(draftStarred);
+          syncStarIcon();
+        });
+
+        starToggleLabel.append(starCopy, starCheckbox);
+
+        const qtyGroup = document.createElement("div");
+        qtyGroup.className = "field-group";
+        const qtyLabel = document.createElement("label");
+        qtyLabel.className = "field-label";
+        qtyLabel.textContent = "Quantity";
+        const qtyCtrl = this._buildQuantityControl({ value: item.quantity || "1" });
+        qtyCtrlRef = qtyCtrl;
+        qtyGroup.append(qtyLabel, qtyCtrl.element);
+
+        const descGroup = document.createElement("div");
+        descGroup.className = "field-group";
+        const descLabel = document.createElement("label");
+        descLabel.className = "field-label";
+        descLabel.textContent = "Notes / Description";
+        const descInput = document.createElement("input");
+        descInput.type = "text";
+        descInput.className = "text-field";
+        descInput.dataset.role = "edit-item-desc-input";
+        descInput.placeholder = "Brand, size, ripeness notes...";
+        descInput.value = item.description || "";
+        descInputRef = descInput;
+        descGroup.append(descLabel, descInput);
+
+        const aisleGroup = document.createElement("div");
+        aisleGroup.className = "field-group";
+        const aisleLabel = document.createElement("label");
+        aisleLabel.className = "field-label";
+        aisleLabel.textContent = "Aisle";
+        const aisleSelect = document.createElement("select");
+        aisleSelect.className = "select-field";
+        aisleSelect.dataset.role = "edit-item-aisle-select";
+        for (const aisle of store.visible_aisles) {
+          const opt = document.createElement("option");
+          opt.value = aisle.id;
+          opt.textContent = aisle.name;
+          if (aisle.id === item.aisle_id) opt.selected = true;
+          aisleSelect.appendChild(opt);
         }
-      });
+        aisleSelect.addEventListener("change", () => {
+          this._haptic("selection");
+        });
+        aisleSelectRef = aisleSelect;
+        aisleGroup.append(aisleLabel, aisleSelect);
 
-      const fileInput = document.createElement("input");
-      fileInput.type = "file";
-      fileInput.accept = "image/*";
-      fileInput.hidden = true;
+        const photoGroup = document.createElement("div");
+        photoGroup.className = "field-group";
+        const photoLabel = document.createElement("label");
+        photoLabel.className = "field-label";
+        photoLabel.textContent = "Item Photo (auto-compressed <= 600px)";
+        const photoRow = document.createElement("div");
+        photoRow.className = "btn-row";
+        photoRow.style.justifyContent = "flex-start";
 
-      const uploadBtn = document.createElement("button");
-      uploadBtn.type = "button";
-      uploadBtn.className = "action-btn";
-      uploadBtn.dataset.haptic = "light";
-      uploadBtn.textContent = draftImage ? "Change Photo" : "Upload Photo";
-      uploadBtn.addEventListener("click", () => fileInput.click());
-
-      const removePhotoBtn = document.createElement("button");
-      removePhotoBtn.type = "button";
-      removePhotoBtn.className = "action-btn danger";
-      removePhotoBtn.dataset.haptic = "heavy";
-      removePhotoBtn.textContent = "Remove";
-      removePhotoBtn.hidden = !draftImage;
-      removePhotoBtn.addEventListener("click", () => {
-        draftImage = null;
-        previewImg.hidden = true;
-        removePhotoBtn.hidden = true;
-        uploadBtn.textContent = "Upload Photo";
-      });
-
-      fileInput.addEventListener("change", async () => {
-        const file = fileInput.files?.[0];
-        if (!file) return;
-        uploadBtn.textContent = "Compressing...";
-        uploadBtn.disabled = true;
-        this._expectHapticConfirmation("photo_upload");
-        try {
-          draftImage = await this._uploadItemImage(file);
-          const nextPreviewSrc = this._resolveImageDisplayUrl(draftImage);
-          if (nextPreviewSrc) {
-            previewImg.src = nextPreviewSrc;
-            previewImg.hidden = false;
+        const previewImg = document.createElement("img");
+        previewImg.className = "item-thumb";
+        previewImg.style.cssText = "width:52px;height:52px;cursor:zoom-in;";
+        previewImg.title = "Click to enlarge photo";
+        previewImg.addEventListener("error", () => {
+          this._handleSignedImageError(draftImage);
+        });
+        const initialPreviewSrc = this._resolveImageDisplayUrl(draftImage);
+        previewImg.hidden = !initialPreviewSrc;
+        if (initialPreviewSrc) {
+          previewImg.src = initialPreviewSrc;
+        }
+        previewImg.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          if (draftImage?.url) {
+            this._haptic("light");
+            this._openPhotoLightbox({
+              name: nameInput.value.trim() || item.name,
+              image: draftImage,
+            });
           }
-          removePhotoBtn.hidden = false;
-          uploadBtn.textContent = "Change Photo";
-          this._confirmPendingHaptic("photo_upload", "success");
-        } catch (_) {
-          this._clearPendingHaptic("photo_upload");
-          this._haptic("failure");
-          uploadBtn.textContent = "Upload Failed";
-        } finally {
-          uploadBtn.disabled = false;
-        }
-      });
-
-      photoRow.append(previewImg, fileInput, uploadBtn, removePhotoBtn);
-      photoGroup.append(photoLabel, photoRow);
-
-      body.append(nameGroup, qtyGroup, descGroup, aisleGroup, photoGroup);
-
-      const footer = document.createElement("div");
-      footer.className = "btn-row";
-      footer.style.justifyContent = "space-between";
-
-      const deleteBtn = document.createElement("button");
-      deleteBtn.type = "button";
-      deleteBtn.className = "action-btn danger";
-      deleteBtn.dataset.haptic = "heavy";
-      deleteBtn.textContent = "Delete Item";
-      deleteBtn.addEventListener("click", () => {
-        store.items = store.items.filter((it) => it.id !== item.id);
-        this._dispatchStoreMutation("delete_item", {
-          store_id: store.id,
-          item_id: item.id,
         });
-        if (previousImageId) {
-          this._cleanupOrphanedImages([previousImageId]);
-        }
-        this._closeModal();
-        this._renderActiveView();
-      });
 
-      const saveBtn = document.createElement("button");
-      saveBtn.type = "button";
-      saveBtn.className = "action-btn primary";
-      saveBtn.textContent = "Save Item";
-      saveBtn.addEventListener("click", () => {
-        const cleanName = nameInput.value.trim();
-        if (!cleanName) {
-          this._haptic("warning");
-          nameInput.focus();
-          return;
-        }
-        this._haptic("light");
-        item.name = cleanName;
-        item.quantity = qtyCtrl.getValue();
-        item.description = descInput.value.trim();
-        item.aisle_id = this._resolveAisleForStore(store, aisleSelect.value);
-        item.image = draftImage;
+        const fileInput = document.createElement("input");
+        fileInput.type = "file";
+        fileInput.accept = "image/*";
+        fileInput.hidden = true;
 
-        this._upsertHistoryFromItem(store.id, item, { overwriteImage: true });
-        this._dispatchStoreMutation("update_item", {
-          store_id: store.id,
-          item_id: item.id,
-          name: item.name,
-          quantity: item.quantity,
-          description: item.description,
-          aisle_id: item.aisle_id,
-          image: item.image,
+        const uploadBtn = document.createElement("button");
+        uploadBtn.type = "button";
+        uploadBtn.className = "action-btn";
+        uploadBtn.dataset.haptic = "light";
+        uploadBtn.textContent = draftImage ? "Change Photo" : "Upload Photo";
+        uploadBtn.addEventListener("click", () => fileInput.click());
+
+        const removePhotoBtn = document.createElement("button");
+        removePhotoBtn.type = "button";
+        removePhotoBtn.className = "action-btn danger";
+        removePhotoBtn.dataset.haptic = "heavy";
+        removePhotoBtn.textContent = "Remove";
+        removePhotoBtn.hidden = !draftImage;
+        removePhotoBtn.addEventListener("click", () => {
+          draftImage = null;
+          previewImg.hidden = true;
+          removePhotoBtn.hidden = true;
+          uploadBtn.textContent = "Upload Photo";
         });
-        if (previousImageId && previousImageId !== draftImage?.image_id) {
-          this._cleanupOrphanedImages([previousImageId]);
-        }
-        this._closeModal();
-        this._renderActiveView();
+
+        fileInput.addEventListener("change", async () => {
+          const file = fileInput.files?.[0];
+          if (!file) return;
+          uploadBtn.textContent = "Compressing...";
+          uploadBtn.disabled = true;
+          this._expectHapticConfirmation("photo_upload");
+          try {
+            draftImage = await this._uploadItemImage(file);
+            const nextPreviewSrc = this._resolveImageDisplayUrl(draftImage);
+            if (nextPreviewSrc) {
+              previewImg.src = nextPreviewSrc;
+              previewImg.hidden = false;
+            }
+            removePhotoBtn.hidden = false;
+            uploadBtn.textContent = "Change Photo";
+            this._confirmPendingHaptic("photo_upload", "success");
+          } catch (_) {
+            this._clearPendingHaptic("photo_upload");
+            this._haptic("failure");
+            uploadBtn.textContent = "Upload Failed";
+          } finally {
+            uploadBtn.disabled = false;
+          }
+        });
+
+        photoRow.append(previewImg, fileInput, uploadBtn, removePhotoBtn);
+        photoGroup.append(photoLabel, photoRow);
+
+        body.append(nameGroup, starToggleLabel, qtyGroup, descGroup, aisleGroup, photoGroup);
+      },
+      {
+        kind: "edit-item",
+        modalKind: "form",
+        storeId: store.id,
+        itemId: item.id,
+        confirmLabel: "Save Item",
+        menuItems: [
+          {
+            action: "delete-item",
+            label: "Delete Item",
+            icon: "mdi:delete-outline",
+            destructive: true,
+            haptic: "heavy",
+            onSelect: () => {
+              store.items = store.items.filter((it) => it.id !== item.id);
+              this._dispatchStoreMutation("delete_item", {
+                store_id: store.id,
+                item_id: item.id,
+              });
+              if (previousImageId) {
+                this._cleanupOrphanedImages([previousImageId]);
+              }
+              this._closeModal();
+              this._renderActiveView();
+            },
+          },
+        ],
+        onSubmit: () => {
+          const cleanName = String(nameInputRef?.value || "").trim();
+          if (!cleanName) {
+            this._haptic("warning");
+            nameInputRef?.focus();
+            return;
+          }
+          item.name = cleanName;
+          item.quantity = qtyCtrlRef ? qtyCtrlRef.getValue() : item.quantity;
+          item.description = String(descInputRef?.value || "").trim();
+          item.aisle_id = this._resolveAisleForStore(
+            store,
+            aisleSelectRef ? aisleSelectRef.value : item.aisle_id
+          );
+          item.image = draftImage;
+          item.starred = Boolean(draftStarred);
+
+          this._upsertHistoryFromItem(store.id, item, { overwriteImage: true });
+          this._dispatchStoreMutation("update_item", {
+            store_id: store.id,
+            item_id: item.id,
+            name: item.name,
+            quantity: item.quantity,
+            description: item.description,
+            aisle_id: item.aisle_id,
+            image: item.image,
+            starred: item.starred,
+          });
+          if (previousImageId && previousImageId !== draftImage?.image_id) {
+            this._cleanupOrphanedImages([previousImageId]);
+          }
+          this._closeModal();
+          this._renderActiveView();
+        },
+      }
+    );
+  }
+
+  _openRemainingStarredModal(storeId) {
+    const store = this._getStoreById(storeId);
+    if (!store) return;
+
+    const aisleIndexMap = new Map();
+    const aisleNameMap = new Map();
+    store.visible_aisles.forEach((a, idx) => {
+      aisleIndexMap.set(a.id, idx);
+      aisleNameMap.set(a.id, a.name);
+    });
+
+    const remaining = store.items
+      .filter((it) => !it.checked && Boolean(it.starred))
+      .slice()
+      .sort((a, b) => {
+        const aAisleId = this._resolveAisleForStore(store, a.aisle_id);
+        const bAisleId = this._resolveAisleForStore(store, b.aisle_id);
+        const aOrder = aisleIndexMap.has(aAisleId) ? aisleIndexMap.get(aAisleId) : 9999;
+        const bOrder = aisleIndexMap.has(bAisleId) ? aisleIndexMap.get(bAisleId) : 9999;
+        if (aOrder !== bOrder) return aOrder - bOrder;
+        return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
       });
 
-      footer.append(deleteBtn, saveBtn);
-      body.appendChild(footer);
-    }, { kind: "edit-item", storeId: store.id, itemId: item.id });
+    if (remaining.length === 0) {
+      if (this._modalState?.kind === "starred-remaining") {
+        this._closeModal();
+      }
+      return;
+    }
+
+    const modalTitle = `Starred Items Remaining (${remaining.length})`;
+    this._openModal(
+      modalTitle,
+      (body) => {
+        const notice = document.createElement("div");
+        notice.className = "starred-remain-notice";
+        notice.dataset.role = "starred-remain-notice";
+
+        const noticeIcon = document.createElement("span");
+        noticeIcon.className = "starred-remain-notice-icon";
+        noticeIcon.appendChild(createMdiIconElement("mdi:star", 18));
+
+        const noticeCopy = document.createElement("span");
+        noticeCopy.textContent =
+          remaining.length === 1
+            ? "1 starred item remains on the list after checkout. Tap it below to jump directly to its aisle, or close this reminder to keep it starred on your list."
+            : `${remaining.length} starred items remain on the list after checkout. Tap any item below to jump directly to its aisle, or close this reminder to keep them starred on your list.`;
+
+        notice.append(noticeIcon, noticeCopy);
+
+        const listEl = document.createElement("div");
+        listEl.className = "starred-remain-list";
+        listEl.dataset.role = "starred-remain-list";
+
+        for (const item of remaining) {
+          const resolvedAisleId = this._resolveAisleForStore(store, item.aisle_id);
+          const aisleName = aisleNameMap.get(resolvedAisleId) || "Uncategorized";
+
+          const itemBtn = document.createElement("button");
+          itemBtn.type = "button";
+          itemBtn.className = "starred-remain-item";
+          itemBtn.dataset.role = "starred-remain-item";
+          itemBtn.dataset.itemId = item.id;
+          itemBtn.dataset.haptic = "light";
+
+          const left = document.createElement("div");
+          left.className = "starred-remain-item-left";
+
+          const starSpan = document.createElement("span");
+          starSpan.className = "starred-remain-star";
+          starSpan.appendChild(createMdiIconElement("mdi:star", 18));
+
+          const meta = document.createElement("div");
+          meta.className = "starred-remain-item-meta";
+
+          const titleRow = document.createElement("div");
+          titleRow.className = "starred-remain-item-title";
+
+          const nameText = document.createElement("span");
+          nameText.textContent = item.name;
+          titleRow.appendChild(nameText);
+
+          const cleanQty = String(item.quantity || "1").trim() || "1";
+          if (cleanQty !== "1") {
+            const qtyPill = document.createElement("span");
+            qtyPill.className = "qty-pill";
+            qtyPill.textContent = /^\d+$/.test(cleanQty) ? `\u00d7${cleanQty}` : cleanQty;
+            titleRow.appendChild(qtyPill);
+          }
+          meta.appendChild(titleRow);
+
+          if (item.description) {
+            const desc = document.createElement("div");
+            desc.className = "starred-remain-item-desc";
+            desc.textContent = item.description;
+            meta.appendChild(desc);
+          }
+
+          left.append(starSpan, meta);
+
+          const aislePill = document.createElement("span");
+          aislePill.className = "starred-remain-aisle-pill";
+          aislePill.textContent = aisleName;
+
+          itemBtn.append(left, aislePill);
+          itemBtn.addEventListener("click", () => {
+            this._closeModal();
+            if (this._activeStoreId !== store.id) {
+              this._activeStoreId = store.id;
+              this._renderActiveView();
+            }
+            this._scrollToAndHighlightItem(item.id);
+          });
+
+          listEl.appendChild(itemBtn);
+        }
+
+        body.append(notice, listEl);
+      },
+      {
+        kind: "starred-remaining",
+        modalKind: "view",
+        storeId: store.id,
+        menuItems: [
+          {
+            action: "unstar-remaining",
+            label: "Unstar Remaining",
+            icon: "mdi:star-off-outline",
+            haptic: "light",
+            onSelect: () => {
+              this._clearStoreStars(
+                store.id,
+                remaining.map((it) => it.id)
+              );
+              this._closeModal();
+            },
+          },
+        ],
+      }
+    );
   }
 
   /* ---------------- Per-List Drawer & History Manager ---------------------- */

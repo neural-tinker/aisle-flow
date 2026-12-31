@@ -3,8 +3,8 @@
   "domain": "aisle_flow",
   "target_type": "integration",
   "card_title": "Aisle Flow",
-  "card_description": "Multi-store shared grocery list card with custom aisles, offline staple lookup, household history, and real-time household sync.",
-  "version": "2.0.6",
+  "card_description": "Self-contained Home Assistant custom integration and Lovelace cards built for fast, one-handed mobile grocery shopping across multiple stores—with real-time two-way shared list synchronization for non-admin household accounts and an interactive Purchase History Bar Graph companion card.",
+  "version": "2.0.7",
   "github_owner": "neural-tinker",
   "repo_name": "aisle-flow",
   "repo_url": "https://github.com/neural-tinker/aisle-flow",
@@ -94,7 +94,7 @@
   ],
   "initial_integration_state": {
     "revision": 1,
-    "updated_at": 1797299767414,
+    "updated_at": 1798689598199,
     "global_settings": {
       "admin_control_only": true,
       "admin_lock_card_settings": true,
@@ -185,7 +185,8 @@
             "quantity": "3",
             "aisle_id": "produce",
             "image": null,
-            "checked": false
+            "checked": false,
+            "starred": false
           },
           {
             "id": "item_tj_2",
@@ -194,7 +195,8 @@
             "quantity": "1.5 lb",
             "aisle_id": "produce",
             "image": null,
-            "checked": false
+            "checked": false,
+            "starred": false
           },
           {
             "id": "item_tj_3",
@@ -203,7 +205,8 @@
             "quantity": "1",
             "aisle_id": "bakery",
             "image": null,
-            "checked": false
+            "checked": false,
+            "starred": false
           },
           {
             "id": "item_tj_4",
@@ -212,7 +215,8 @@
             "quantity": "2",
             "aisle_id": "dairy-eggs",
             "image": null,
-            "checked": false
+            "checked": false,
+            "starred": false
           },
           {
             "id": "item_tj_5",
@@ -221,7 +225,8 @@
             "quantity": "1",
             "aisle_id": "dairy-eggs",
             "image": null,
-            "checked": true
+            "checked": true,
+            "starred": false
           }
         ]
       },
@@ -303,7 +308,8 @@
             "quantity": "2 lb",
             "aisle_id": "meat-seafood",
             "image": null,
-            "checked": false
+            "checked": false,
+            "starred": false
           },
           {
             "id": "item_co_2",
@@ -312,7 +318,8 @@
             "quantity": "1",
             "aisle_id": "pantry",
             "image": null,
-            "checked": false
+            "checked": false,
+            "starred": false
           },
           {
             "id": "item_co_3",
@@ -321,7 +328,8 @@
             "quantity": "1",
             "aisle_id": "household",
             "image": null,
-            "checked": false
+            "checked": false,
+            "starred": false
           }
         ]
       },
@@ -403,7 +411,8 @@
             "quantity": "4",
             "aisle_id": "produce",
             "image": null,
-            "checked": false
+            "checked": false,
+            "starred": false
           },
           {
             "id": "item_fm_2",
@@ -412,7 +421,8 @@
             "quantity": "1",
             "aisle_id": "pantry",
             "image": null,
-            "checked": false
+            "checked": false,
+            "starred": false
           }
         ]
       }
@@ -426,12 +436,12 @@
         "last_description": "2 ripe + 1 firm",
         "last_quantity": "3",
         "image": null,
-        "last_used": 1797213367414,
-        "last_purchased": 1797213367414,
+        "last_used": 1798603198199,
+        "last_purchased": 1798603198199,
         "purchases": [
           {
             "checkout_id": "seed_chk_1",
-            "ts": 1795658167414,
+            "ts": 1797047998199,
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "3",
@@ -440,7 +450,7 @@
           },
           {
             "checkout_id": "seed_chk_2",
-            "ts": 1796522167414,
+            "ts": 1797911998199,
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "3",
@@ -449,7 +459,7 @@
           },
           {
             "checkout_id": "seed_chk_3",
-            "ts": 1797213367414,
+            "ts": 1798603198199,
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "3",
@@ -466,12 +476,12 @@
         "last_description": "Unsweetened",
         "last_quantity": "2",
         "image": null,
-        "last_used": 1797126967414,
-        "last_purchased": 1797126967414,
+        "last_used": 1798516798199,
+        "last_purchased": 1798516798199,
         "purchases": [
           {
             "checkout_id": "seed_chk_4",
-            "ts": 1796090167414,
+            "ts": 1797479998199,
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "2",
@@ -480,7 +490,7 @@
           },
           {
             "checkout_id": "seed_chk_5",
-            "ts": 1797126967414,
+            "ts": 1798516798199,
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "2",
@@ -497,12 +507,12 @@
         "last_description": "Sliced boule",
         "last_quantity": "1",
         "image": null,
-        "last_used": 1797040567414,
-        "last_purchased": 1797040567414,
+        "last_used": 1798430398199,
+        "last_purchased": 1798430398199,
         "purchases": [
           {
             "checkout_id": "seed_chk_6",
-            "ts": 1795917367414,
+            "ts": 1797307198199,
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "1",
@@ -511,7 +521,7 @@
           },
           {
             "checkout_id": "seed_chk_7",
-            "ts": 1797040567414,
+            "ts": 1798430398199,
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "1",
@@ -528,12 +538,12 @@
         "last_description": "Medium roast whole bean",
         "last_quantity": "1",
         "image": null,
-        "last_used": 1796867767414,
-        "last_purchased": 1796867767414,
+        "last_used": 1798257598199,
+        "last_purchased": 1798257598199,
         "purchases": [
           {
             "checkout_id": "seed_chk_8",
-            "ts": 1796867767414,
+            "ts": 1798257598199,
             "store_id": "store_costco",
             "store_name": "Costco Wholesale",
             "quantity": "1",
@@ -550,12 +560,12 @@
         "last_description": "12-pack cans",
         "last_quantity": "2",
         "image": null,
-        "last_used": 1796781367414,
-        "last_purchased": 1796781367414,
+        "last_used": 1798171198199,
+        "last_purchased": 1798171198199,
         "purchases": [
           {
             "checkout_id": "seed_chk_9",
-            "ts": 1795485367414,
+            "ts": 1796875198199,
             "store_id": "store_costco",
             "store_name": "Costco Wholesale",
             "quantity": "2",
@@ -564,7 +574,7 @@
           },
           {
             "checkout_id": "seed_chk_10",
-            "ts": 1796781367414,
+            "ts": 1798171198199,
             "store_id": "store_costco",
             "store_name": "Costco Wholesale",
             "quantity": "2",
@@ -581,12 +591,12 @@
         "last_description": "",
         "last_quantity": "1.5 lb",
         "image": null,
-        "last_used": 1796608567414,
-        "last_purchased": 1796608567414,
+        "last_used": 1797998398199,
+        "last_purchased": 1797998398199,
         "purchases": [
           {
             "checkout_id": "seed_chk_11",
-            "ts": 1796608567414,
+            "ts": 1797998398199,
             "store_id": "store_costco",
             "store_name": "Costco Wholesale",
             "quantity": "1.5 lb",
