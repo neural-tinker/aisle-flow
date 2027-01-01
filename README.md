@@ -3,10 +3,10 @@
 [![HACS Default](https://img.shields.io/badge/HACS-Integration-41BDF5.svg?style=flat-square)](https://www.hacs.xyz/)
 [![Live Sandbox](https://img.shields.io/badge/Live%20Sandbox-GitHub%20Pages-0ea5e9.svg?style=flat-square)](https://neural-tinker.github.io/aisle-flow/)
 [![Zero Helpers](https://img.shields.io/badge/Home%20Assistant-Zero%20Helpers-18BCF2.svg?style=flat-square)](https://www.home-assistant.io/)
-[![Version](https://img.shields.io/badge/version-v2.0.9-10b981.svg?style=flat-square)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v2.0.10-10b981.svg?style=flat-square)](./CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
 
-Self-contained **Home Assistant Custom Integration + Lovelace Cards** (`custom_components/aisle_flow/`) built for fast, one-handed mobile grocery shopping across multiple stores—with **real-time two-way shared list synchronization for normal (non-admin) household accounts** and an interactive **Purchase History Bar Graph** companion card.
+Self-contained **Home Assistant Custom Integration + Lovelace Cards** (`custom_components/aisle_flow/`) built for fast, one-handed mobile grocery shopping across multiple stores—with **real-time two-way shared list synchronization for normal (non-admin) household accounts** and a 4-view **Grocery Insights & Purchase History** companion card.
 
 ![Aisle Flow Preview](https://raw.githubusercontent.com/neural-tinker/aisle-flow/main/dist/aisle-flow-story.gif)
 
@@ -35,8 +35,8 @@ Self-contained **Home Assistant Custom Integration + Lovelace Cards** (`custom_c
 ![Important](https://img.shields.io/badge/IMPORTANT-You%20MUST%20Add%20the%20Integration%20After%20Restarting-dc2626?style=flat-square)
 
 > [!CAUTION]
-> **Downloading via HACS or copying files into `custom_components/` only places the files on disk—the custom cards will NOT appear until you add the integration!**
-> After restarting Home Assistant, go to **Settings → Devices & Services → + Add Integration**, search for **Aisle Flow**, and click **Submit** (or click the button below). Adding the integration starts the backend and automatically registers `/aisle_flow_static/aisle-flow.js?v=2.0.9` and `/aisle_flow_static/aisle-flow-history.js?v=2.0.9` in Lovelace Dashboard Resources.
+> **Downloading via HACS or copying files into `custom_components/` only places the files on disk—the custom card will NOT appear until you add the integration!**
+> After restarting Home Assistant, go to **Settings → Devices & Services → + Add Integration**, search for **Aisle Flow**, and click **Submit** (or click the button below). Adding the integration starts the backend and automatically registers `/aisle_flow_static/aisle-flow.js?v=2.0.10` in Lovelace Dashboard Resources.
 
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=aisle_flow)
 
@@ -55,10 +55,10 @@ Home Assistant Core restricts system-wide storage writes to Administrator accoun
 ## Features
 
 - **Real-Time Multi-User Shared Lists (Admin & Non-Admin):** Share any store list with specific household members by name (`aisle_flow/household_users`) with server-side access control enforced per Home Assistant `user.id`, backed by an offline dead-zone mutation queue that replays cleanly on reconnect or Companion App wake.
-- **Session-Scoped Item Starring & Pre-Checkout Confirmation Gate:** Tap the subtle empty star (`mdi:star-outline`) immediately to the left of an item's HA Blue edit box (inside a thumb-safe `.item-trailing` region with generous `8px` button spacing so tapping the star or gap never checks off the item)—or tap the compact star icon in the top-right header of **Edit Item** next to `⋯` and `✓`—to pin must-buy items to the **top of their aisle** in warm amber (`mdi:star` + `3px` `--warning-color` row accent, with multiple starred items sorted alphabetically above normal alphabetical items and a compact `★ N` badge beside the item-count pill). Un-starring immediately returns the item to normal alphabetical order, and starred status is **never** saved into household `history`. If any un-purchased starred items remain on the list when **Checkout** is pressed, checkout is **paused before mutating the list** and a clear **Starred Items Left** dialog opens (`✕` to cancel on the top left, `⋯ → Unstar Remaining` on the top right, no header checkmark): a subtle red-shaded `mdi:alert-outline` warning prompt (`"Not checked off yet. Checkout anyway?"`) appears above the exact same green **Checkout** button (`mdi:cart-check`) used in the main view, followed below by the warm amber remaining starred items with their aisle badges, quantities, and notes—press **Checkout** below the prompt to proceed (leaving the remaining starred items on the list), tap **`✕`** (or `Escape` / backdrop) to cancel checkout, or tap any starred item row below the button to cancel checkout and jump directly to its aisle.
+- **Session-Scoped Item Starring & Pre-Checkout Confirmation Gate:** Tap the subtle empty star (`mdi:star-outline`) immediately to the left of an item's HA Blue edit box (inside a thumb-safe `.item-trailing` region with generous `8px` button spacing so tapping the star or gap never checks off the item)—or tap the compact star icon in the top-right header of **Edit Item** next to `⋯` and `✓`—to pin must-buy items to the **top of their aisle** in warm amber (`mdi:star` + `3px` `--warning-color` row accent, with multiple starred items sorted alphabetically above normal alphabetical items and a compact `★ N` badge beside the item-count pill). Un-starring immediately returns the item to normal alphabetical order, and starred status is **never** saved into household `history`. If any un-purchased starred items remain on the list when **Checkout** is pressed, checkout is **paused before mutating the list** and a clear **Starred Items Left** dialog opens (`✕` to cancel on the top left, `⋯ → Unstar Remaining` on the top right, no header checkmark): a subtle red-shaded `mdi:alert-outline` warning prompt (`"Not checked off yet. Checkout anyway?"`) appears at the top, followed by the warm amber remaining starred items with their aisle badges, quantities, and notes, and then the exact same green **Checkout** button (`mdi:cart-check`) **underneath** the list so you always scan the remaining starred items first—tap any starred item row to cancel checkout and jump directly to its aisle, tap **`✕`** (or `Escape` / backdrop) to cancel checkout, or press **Checkout** below the list to proceed (leaving remaining starred items on the list).
 - **Native Home Assistant Theme Engine + Per-User Preferences:** Automatically inherits your active Home Assistant theme (`--primary-color` HA Blue aisle headers, count pills, edit icon boxes, and modal borders; `--ha-card-background`; `--primary-text-color`; `--secondary-text-color`; `--divider-color`), with semantic `--success-color` **Checkout**, `--warning-color` **Starred Priority**, and `--error-color` **Pre-Checkout Warning / Delete / Remove** accents—plus per-user **"Pink-ify" Theme** and **"Show Last Purchased Date on List"** checkboxes in the main Settings Gear drawer (`frontend/set_user_data` + `localStorage` fallback) scoped strictly to each individual `user.id`.
 - **Last Purchased Date Capture, Shopper Attribution & Exact Undo:** Checking off items and completing **Checkout** records each item's localized **Last Purchased** date (e.g., `Nov 26, 2026`) and the shopper who checked out (`user_id` + `user_name`), automatically reverting to the prior purchase date (or `Never`) if **Undo** is pressed. View `Last purchased: <Date | Never>` directly beneath `Item Name` in the **Edit Item** dialog at all times, or enable **"Show Last Purchased Date on List"** per user to display `(Nov 26, 2026)` in muted secondary text right after purchased item names on your shopping list.
-- **Companion Purchase History Bar Graph Card (`custom:aisle-flow-history`):** Bundled second Lovelace card featuring an interactive bar graph with a 1-tap **`By Item`** / **`Over Time`** view toggle, modifiable time ranges (`Week`, `Month`, `Quarter`, `Year`, `Custom` date pickers), **Store** (`All Stores`) and **Shopper** (`All Shoppers`) filter dropdowns, and read-only item rows below the graph with default-on checkboxes to include or hide individual items from the chart.
+- **Companion 4-View Grocery Insights Card (`custom:aisle-flow-history`):** Bundled second Lovelace card featuring a compact MDI view switcher across four purpose-built grocery tracking views—(1) **Trending & Staples Leaderboard** (`trending`: horizontal progress bars with full readable item names, period-over-period `▲ +N` / `New` deltas, *Top Bought* vs. *Rising Fastest* sorting, and median repeat-cycle cadence like `~9d`), (2) **Category & Store Donut Chart** (`breakdown`: interactive SVG ring chart switching between **By Aisle** and **By Store** with `%`-share legend and tap-slice item filtering), (3) **Activity & Trips Line Chart** (`timeline`: smooth SVG line + shaded area chart tracking items purchased and distinct `checkout_id` shopping trips over time with interactive point inspection), and (4) **Restock / "Due Soon" Watchlist** (`restock`: flags repeat staples whose elapsed days exceed their typical buying interval with 1-tap `mdi:cart-plus` Quick-Add back to a store list)—paired with modifiable time ranges (`7d`, `30d`, `90d`, `1y`, `Custom` date pickers), **Store** (`All Stores`) and **Shopper** (`All Shoppers`) filter dropdowns, and toggleable item visibility checkboxes below. Place one card and switch tabs, or drop 2–3 instances side-by-side pinned to different `default_chart_mode` views.
 - **Multi-Store Lists, Live Header Count Pill & Per-User Store Ordering:** Organize private and shared household store lists with custom MDI icons, an active item-count pill (plus `★ N` starred count pill when starred items are active) shown both on Root Store cards and next to the store title in List View, and toggleable **Reorder** mode persisted per user.
 - **One-Handed Full-Row Check/Uncheck & Native Top-Layer `<dialog>` Modals:** Tap anywhere on an item row or item name (outside the right-side photo/star/edit action cluster) to check or uncheck items effortlessly with one thumb while keeping crossed-off items in alphabetical place within their starred/unstarred tier until Checkout, or tap the `20px` MDI pencil icon wrapped in an HA Blue box on the right to open the native Top-Layer `<dialog>` **Edit Item** modal (`mdi:close` on the far left, `mdi:star-outline` / `mdi:star` trip star toggle + `mdi:dots-horizontal` overflow menu for **Delete Item** + `mdi:check` confirm on the far right).
 - **Authenticated Right-Side Photo Thumbnails & Pinch-to-Zoom Lightbox:** Uploaded item photos (`<= 600px` client-side JPEG/PNG compressed, stored privately in `<config>/.storage/aisle_flow_media/` via authenticated `/api/aisle_flow/image` views and served via short-lived per-caller signed URLs with automatic server-side orphan & uninstall cleanup) appear beside the star & edit controls—tapping the thumbnail opens an enlarged Top-Layer `<dialog>` photo lightbox with multi-touch pinch-to-zoom, pan, double-tap/wheel zoom, zoom reset (`mdi:magnify-minus-outline`), and close (`mdi:close`) without checking off the item.
@@ -83,7 +83,7 @@ cards:
   - type: custom:aisle-flow
 ```
 
-Or on any standard Masonry / Sections view (pairing shopping lists with the purchase history graph):
+Or on any standard Masonry / Sections view (pairing shopping lists with one—or up to 2–3 side-by-side—Grocery Insights views):
 
 ```yaml
 type: custom:aisle-flow
@@ -92,14 +92,14 @@ type: custom:aisle-flow
 ```yaml
 type: custom:aisle-flow-history
 default_range: month
-default_chart_mode: by_item
+default_chart_mode: trending
 ```
 
 ---
 
 ## Configuration
 
-Add **Aisle Flow** or **Aisle Flow History** from the Home Assistant **Add Card** picker, tune display settings visually in **Edit Mode** or the in-card **Settings Gear** drawer, or configure them in YAML.
+Add **Aisle Flow** from the Home Assistant **Add Card** picker, tune display settings visually in **Edit Mode** or the in-card **Settings Gear** drawer, or configure it in YAML.
 
 ### Minimal YAML
 
@@ -160,22 +160,22 @@ height_mode: auto
 card_height: 540
 compact_density: false
 default_range: month
-default_chart_mode: by_item
+default_chart_mode: trending
 max_bars: 15
 ```
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `card_id` | `string` | Auto-generated | Unique card instance ID used to scope live per-card settings inside `.storage/aisle_flow` & `localStorage` fallback. |
-| `title` | `string` | `"Purchase History"` | Header title displayed at the top of the History card. |
+| `title` | `string` | `"Purchase History"` | Header title displayed at the top of the History & Insights card. |
 | `show_header` | `boolean` | `true` | Show or hide the header title text. |
 | `haptics` | `boolean` | `true` | Enable native Home Assistant Companion App haptic feedback (`window` `"haptic"` events, zero audio). |
 | `height_mode` | `string` | `"auto"` | `"auto"` (full-screen on Panel & Cast), `"fullscreen"`, or `"fixed"`. |
 | `card_height` | `number` | `540` | Fixed card height in pixels (`320`–`900` px, step `20`). |
-| `compact_density` | `boolean` | `false` | Reduces vertical row padding in the purchased items list below the graph. |
+| `compact_density` | `boolean` | `false` | Reduces vertical padding while preserving `>= 44x44px` tap targets. |
 | `default_range` | `string` | `"month"` | Initial date range preset: `"week"` (`7d`), `"month"` (`30d`), `"quarter"` (`90d`), `"year"` (`365d`), or `"custom"`. |
-| `default_chart_mode` | `string` | `"by_item"` | Initial bar graph layout: `"by_item"` (purchase count per item) or `"over_time"` (bucketed timeline). |
-| `max_bars` | `number` | `15` | Maximum item bars rendered simultaneously in `By Item` mode (`5`–`50` items, step `5`). |
+| `default_chart_mode` | `string` | `"trending"` | Initial insights view: `"trending"` (ranked horizontal staples leaderboard with period deltas & repeat cadence), `"breakdown"` (By Aisle / By Store donut chart), `"timeline"` (smooth purchase & trip line/area chart), or `"restock"` (Due Soon watchlist with 1-tap Quick-Add). Legacy `"by_item"` and `"over_time"` map automatically to `"trending"` and `"timeline"`. |
+| `max_bars` | `number` | `15` | Maximum ranked staple rows rendered simultaneously in `Trending` and `Restock` views (`5`–`50` items, step `5`). |
 
 ---
 
@@ -199,8 +199,8 @@ data:
 
 ## Troubleshooting
 
-1. **Can't see `Aisle Flow` or `Aisle Flow History` in the "Add Card" picker (or seeing `"Custom element doesn't exist"`)?**
-   - **You likely forgot to add the integration after restarting!** Installing via HACS or copying `<config>/custom_components/aisle_flow/` does **not** activate the cards by itself. Go to **Settings → Devices & Services → + Add Integration**, search for **Aisle Flow**, and click **Submit**. *(Do not manually add `/local/...` dashboard resources—activating the integration serves and registers both `/aisle_flow_static/aisle-flow.js` and `/aisle_flow_static/aisle-flow-history.js` automatically.)*
+1. **Can't see `Aisle Flow` in the "Add Card" picker (or seeing `"Custom element doesn't exist: aisle-flow"` )?**
+   - **You likely forgot to add the integration after restarting!** Installing via HACS or copying `<config>/custom_components/aisle_flow/` does **not** activate the card by itself. Go to **Settings → Devices & Services → + Add Integration**, search for **Aisle Flow**, and click **Submit**. *(Do not manually add `/local/...` dashboard resources—activating the integration serves and registers `/aisle_flow_static/aisle-flow.js` automatically.)*
 
 2. **`Aisle Flow` doesn't appear when searching in `Settings → Devices & Services → + Add Integration`?**
    - **Did you do a full Home Assistant restart?** Go to **Developer Tools → YAML → Restart → Restart Home Assistant** (a *Quick Reload* will not discover new `custom_components/`).
@@ -213,21 +213,19 @@ data:
 4. **Using YAML-mode Lovelace dashboards (`lovelace: mode: yaml`)?**
    - First confirm **Aisle Flow** is added under **Settings → Devices & Services**. The integration calls `add_extra_js_url` automatically for YAML mode, but if your setup requires explicit `resources:` entries in `configuration.yaml`, add:
      ```yaml
-     - url: /aisle_flow_static/aisle-flow.js
-       type: module
-     - url: /aisle_flow_static/aisle-flow-history.js
-       type: module
+     url: /aisle_flow_static/aisle-flow.js
+     type: module
      ```
 
-5. **Removed the files in HACS or `custom_components/` first, and now see a `404` console error for `/aisle_flow_static/*.js`?**
-   - Deleting the integration entry in **Settings → Devices & Services → Aisle Flow → ⋮ → Delete** *before* uninstalling the files automatically removes the Lovelace resources. If you already deleted the files first, open **Settings → Dashboards → ⋮ (top right) → Resources** and delete any leftover `/aisle_flow_static/` entries.
+5. **Removed the files in HACS or `custom_components/` first, and now see a `404` console error for `/aisle_flow_static/aisle-flow.js`?**
+   - Deleting the integration entry in **Settings → Devices & Services → Aisle Flow → ⋮ → Delete** *before* uninstalling the files automatically removes the Lovelace resource. If you already deleted the files first, open **Settings → Dashboards → ⋮ (top right) → Resources** and delete the leftover `/aisle_flow_static/aisle-flow.js` entry.
 
 ---
 
 ## Uninstalling
 
-1. Remove any `custom:aisle-flow` and `custom:aisle-flow-history` cards from your dashboards.
-2. Go to **Settings → Devices & Services → Aisle Flow → ⋮ → Delete** (automatically cleans up both `/aisle_flow_static/*.js` Lovelace Dashboard Resources, `<config>/.storage/aisle_flow`, and `<config>/.storage/aisle_flow_media/`).
+1. Remove any `custom:aisle-flow` cards from your dashboards.
+2. Go to **Settings → Devices & Services → Aisle Flow → ⋮ → Delete** (automatically cleans up the Lovelace Dashboard Resource, `<config>/.storage/aisle_flow`, and `<config>/.storage/aisle_flow_media/`).
 3. Remove **Aisle Flow** in HACS / Marketplace (or delete `<config>/custom_components/aisle_flow/`) and restart Home Assistant.
 
 ---

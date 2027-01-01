@@ -38,7 +38,18 @@ DAY_MS = 86_400_000
 VALID_CARD_TYPES = {"aisle-flow", "aisle-flow-history"}
 VALID_HEIGHT_MODES = {"auto", "fullscreen", "fixed"}
 VALID_HISTORY_RANGES = {"week", "month", "quarter", "year", "custom"}
-VALID_HISTORY_CHART_MODES = {"by_item", "over_time"}
+VALID_HISTORY_CHART_MODES = {"trending", "breakdown", "timeline", "restock"}
+LEGACY_HISTORY_CHART_MODE_MAP = {
+    "by_item": "trending",
+    "over_time": "timeline",
+}
+
+
+def _normalize_history_chart_mode(raw_mode: Any) -> str:
+    """Normalize history chart view mode with backward-compatible v2.0.9 aliases."""
+    cm = str(raw_mode or "trending").strip()
+    mapped = LEGACY_HISTORY_CHART_MODE_MAP.get(cm, cm)
+    return mapped if mapped in VALID_HISTORY_CHART_MODES else "trending"
 
 
 def _now_ms() -> int:
@@ -162,9 +173,8 @@ def _sanitize_card_framing_dict(
             out["default_range"] = dr if dr in VALID_HISTORY_RANGES else "month"
 
         if apply_defaults or "default_chart_mode" in src:
-            cm = str(src.get("default_chart_mode") or "by_item").strip()
-            out["default_chart_mode"] = (
-                cm if cm in VALID_HISTORY_CHART_MODES else "by_item"
+            out["default_chart_mode"] = _normalize_history_chart_mode(
+                src.get("default_chart_mode", "trending")
             )
 
         if apply_defaults or "max_bars" in src:

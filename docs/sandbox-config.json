@@ -3,8 +3,8 @@
   "domain": "aisle_flow",
   "target_type": "integration",
   "card_title": "Aisle Flow",
-  "card_description": "Self-contained Home Assistant custom integration and Lovelace cards built for fast, one-handed mobile grocery shopping across multiple stores—with real-time two-way shared list synchronization for normal (non-admin) household accounts and an interactive Purchase History Bar Graph companion card.",
-  "version": "2.0.9",
+  "card_description": "Self-contained **Home Assistant Custom Integration + Lovelace Cards** (`custom_components/aisle_flow/`) built for fast, one-handed mobile grocery shopping across multiple stores—with **real-time two-way shared list synchronization for normal (non-admin) household accounts** and a 4-view **Grocery Insights & Purchase History** companion card.",
+  "version": "2.0.10",
   "github_owner": "neural-tinker",
   "repo_name": "aisle-flow",
   "repo_url": "https://github.com/neural-tinker/aisle-flow",
@@ -94,7 +94,7 @@
   ],
   "initial_integration_state": {
     "revision": 1,
-    "updated_at": 1798754754788,
+    "updated_at": 1798762540777,
     "global_settings": {
       "admin_control_only": true,
       "admin_lock_card_settings": true,
@@ -436,12 +436,12 @@
         "last_description": "2 ripe + 1 firm",
         "last_quantity": "3",
         "image": null,
-        "last_used": 1798668354788,
-        "last_purchased": 1798668354788,
+        "last_used": 1798676140777,
+        "last_purchased": 1798676140777,
         "purchases": [
           {
             "checkout_id": "seed_chk_1",
-            "ts": 1797113154788,
+            "ts": 1797120940777,
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "3",
@@ -450,7 +450,7 @@
           },
           {
             "checkout_id": "seed_chk_2",
-            "ts": 1797977154788,
+            "ts": 1797984940777,
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "3",
@@ -459,7 +459,7 @@
           },
           {
             "checkout_id": "seed_chk_3",
-            "ts": 1798668354788,
+            "ts": 1798676140777,
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "3",
@@ -476,12 +476,12 @@
         "last_description": "Unsweetened",
         "last_quantity": "2",
         "image": null,
-        "last_used": 1798581954788,
-        "last_purchased": 1798581954788,
+        "last_used": 1798589740777,
+        "last_purchased": 1798589740777,
         "purchases": [
           {
             "checkout_id": "seed_chk_4",
-            "ts": 1797545154788,
+            "ts": 1797552940777,
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "2",
@@ -490,7 +490,7 @@
           },
           {
             "checkout_id": "seed_chk_5",
-            "ts": 1798581954788,
+            "ts": 1798589740777,
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "2",
@@ -507,12 +507,12 @@
         "last_description": "Sliced boule",
         "last_quantity": "1",
         "image": null,
-        "last_used": 1798495554788,
-        "last_purchased": 1798495554788,
+        "last_used": 1798503340777,
+        "last_purchased": 1798503340777,
         "purchases": [
           {
             "checkout_id": "seed_chk_6",
-            "ts": 1797372354788,
+            "ts": 1797380140777,
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "1",
@@ -521,7 +521,7 @@
           },
           {
             "checkout_id": "seed_chk_7",
-            "ts": 1798495554788,
+            "ts": 1798503340777,
             "store_id": "store_trader_joes",
             "store_name": "Trader Joe's",
             "quantity": "1",
@@ -538,12 +538,12 @@
         "last_description": "Medium roast whole bean",
         "last_quantity": "1",
         "image": null,
-        "last_used": 1798322754788,
-        "last_purchased": 1798322754788,
+        "last_used": 1798330540777,
+        "last_purchased": 1798330540777,
         "purchases": [
           {
             "checkout_id": "seed_chk_8",
-            "ts": 1798322754788,
+            "ts": 1798330540777,
             "store_id": "store_costco",
             "store_name": "Costco Wholesale",
             "quantity": "1",
@@ -560,12 +560,12 @@
         "last_description": "12-pack cans",
         "last_quantity": "2",
         "image": null,
-        "last_used": 1798236354788,
-        "last_purchased": 1798236354788,
+        "last_used": 1798244140777,
+        "last_purchased": 1798244140777,
         "purchases": [
           {
             "checkout_id": "seed_chk_9",
-            "ts": 1796940354788,
+            "ts": 1796948140777,
             "store_id": "store_costco",
             "store_name": "Costco Wholesale",
             "quantity": "2",
@@ -574,7 +574,7 @@
           },
           {
             "checkout_id": "seed_chk_10",
-            "ts": 1798236354788,
+            "ts": 1798244140777,
             "store_id": "store_costco",
             "store_name": "Costco Wholesale",
             "quantity": "2",
@@ -591,12 +591,12 @@
         "last_description": "",
         "last_quantity": "1.5 lb",
         "image": null,
-        "last_used": 1798063554788,
-        "last_purchased": 1798063554788,
+        "last_used": 1798071340777,
+        "last_purchased": 1798071340777,
         "purchases": [
           {
             "checkout_id": "seed_chk_11",
-            "ts": 1798063554788,
+            "ts": 1798071340777,
             "store_id": "store_costco",
             "store_name": "Costco Wholesale",
             "quantity": "1.5 lb",

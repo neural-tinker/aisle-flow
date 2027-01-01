@@ -4,6 +4,15 @@ All notable changes to **Aisle Flow** (`aisle-flow` / `custom_components/aisle_f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.10] - 2027-01-01
+
+### Added
+- **4-View Grocery Insights Suite (`<aisle-flow-history>`):** Replaced the legacy bar graph with an MDI-first 4-view analytics suite—**Trending** (horizontal staples leaderboard with period-over-period `▲ +N` / `New` deltas, *Top Bought* vs. *Rising Fastest* sorting, and median repeat-cycle cadence), **Breakdown** (interactive By Aisle / By Store SVG Donut chart with `%`-share legend and tap-slice filtering), **Timeline** (smooth SVG Line + Area chart tracking items purchased and distinct `checkout_id` shopping trips), and **Restock** (Due-Soon Watchlist with 1-tap `mdi:cart-plus` Quick-Add back to a store list).
+
+### Changed
+- **Insights Configuration & Legacy Compatibility:** Updated `default_chart_mode` to `"trending" | "breakdown" | "timeline" | "restock"` (default `"trending"`), automatically mapping legacy `"by_item"` to `"trending"` and `"over_time"` to `"timeline"` across backend and frontend normalization.
+- **Pre-Checkout Starred Items Left Layout:** Moved the green **Checkout** button (`mdi:cart-check`) in the pre-checkout **Starred Items Left** `<dialog>` directly underneath the remaining starred items list so shoppers review remaining must-buy items before confirming checkout.
+
 ## [2.0.9] - 2026-12-31
 
 ### Changed

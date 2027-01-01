@@ -1,16 +1,16 @@
 /*!
  * Aisle Flow (aisle-flow)
- * @version 2.0.9
+ * @version 2.0.10
  * @author neural-tinker
  * @license MIT
- * Copyright (c) 2026 neural-tinker
+ * Copyright (c) 2027 neural-tinker
  * Bundled Lovelace card module for Home Assistant custom integration (HACS & HA Marketplace).
  */
 
 const CARD_TAG = "aisle-flow";
 const EDITOR_TAG = `${CARD_TAG}-editor`;
 const CARD_TITLE = "Aisle Flow";
-const CARD_VERSION = "2.0.9";
+const CARD_VERSION = "2.0.10";
 const CARD_DESCRIPTION =
   "Multi-store shared grocery list card with custom aisles, offline staple lookup, household history, and real-time household sync.";
 const CARD_PREFIX = "aisle_flow";
@@ -3753,6 +3753,10 @@ const CARD_STYLES = `
     color: var(--primary-color, #03a9f4);
     flex-shrink: 0;
     white-space: nowrap;
+  }
+  .checkout-btn[data-role="starred-confirm-checkout-btn"] {
+    margin-top: 2px;
+    flex-shrink: 0;
   }
 
   .drawer-backdrop {
@@ -9960,7 +9964,7 @@ class AisleFlowCard extends HTMLElement {
           listEl.appendChild(itemBtn);
         }
 
-        body.append(notice, confirmCheckoutBtn, listEl);
+        body.append(notice, listEl, confirmCheckoutBtn);
       },
       {
         kind: "starred-checkout-confirm",

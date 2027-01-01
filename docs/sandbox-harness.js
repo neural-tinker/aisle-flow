@@ -3046,7 +3046,7 @@ async function bootstrapSandbox() {
             Grocery Lists
           </button>
           <button type="button" class="sbx-chip" data-act="af-switch-history" data-active="${activeCardTag === "aisle-flow-history"}">
-            Purchase History
+            Grocery Insights
           </button>
           <button type="button" class="sbx-chip" data-act="af-toggle-role" data-active="${Boolean(activeUser?.is_admin)}">
             Role: ${activeUser?.is_admin ? "Admin" : "Member"}
@@ -3191,7 +3191,7 @@ async function bootstrapSandbox() {
     const activeCfg = activeCardConfigs[activeCardTag] || {};
 
     if (isIntegration && pyBackend) {
-      const domainSvcs = Object.keys(cfg.services?.[domain] || {});
+      const domainSvcs = Object.keys(cfg.services?.[domain] || cfg.services || {});
       const wsCmds = cfg.ws_commands || [`${domain}/get_state`, `${domain}/subscribe`, `${domain}/mutate`];
       panel.innerHTML = `
         <div class="sbx-entity-box">
