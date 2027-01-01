@@ -4,7 +4,7 @@
   "target_type": "integration",
   "card_title": "Aisle Flow",
   "card_description": "Self-contained **Home Assistant Custom Integration + Lovelace Cards** (`custom_components/aisle_flow/`) built for fast, one-handed mobile grocery shopping across multiple stores—with **real-time two-way shared list synchronization for normal (non-admin) household accounts** and a 4-view **Grocery Insights & Purchase History** companion card.",
-  "version": "2.0.10",
+  "version": "2.0.11",
   "github_owner": "neural-tinker",
   "repo_name": "aisle-flow",
   "repo_url": "https://github.com/neural-tinker/aisle-flow",

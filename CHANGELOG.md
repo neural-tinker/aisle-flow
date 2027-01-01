@@ -4,6 +4,15 @@ All notable changes to **Aisle Flow** (`aisle-flow` / `custom_components/aisle_f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.11] - 2027-01-01
+
+### Added
+- **Native Checkout Entities & Domain Bus Events:** Added `event.aisle_flow_checkout` (`checkout_completed` / `checkout_undone`) and `sensor.aisle_flow_last_checkout` (`timestamp`, surviving restarts and reverting cleanly on Undo) grouped under the **Aisle Flow** service device (`Platform.EVENT` + `Platform.SENSOR`), paired with stateless `aisle_flow_checkout` and `aisle_flow_checkout_undone` bus events.
+- **Auto-Installed Companion App Push Notification Blueprints:** Automatically provisions two ready-to-use Home Assistant Automation Blueprints into `<config>/blueprints/automation/aisle_flow/` (`checkout_notify_after_undo.yaml` waiting past the Undo grace window and `checkout_notify_instant_retract.yaml` pushing immediately with `clear_notification` Undo retraction), with multi-device `mobile_app` selection, `shared_lists_only`, `store_filter`, and automatic shopper-device skipping, plus clean blueprint removal on `async_remove_entry`.
+
+### Changed
+- **Storage Schema v5 (`recent_checkouts`):** Persists bounded, recorder-safe checkout snapshots (`<= 25` checkouts, `<= 50` items each, pre-formatted `item_summary`, zero media/auth URLs) to back `sensor.aisle_flow_last_checkout` and Undo reversion across restarts without leaking initial starter seeds.
+
 ## [2.0.10] - 2027-01-01
 
 ### Added

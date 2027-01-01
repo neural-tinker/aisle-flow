@@ -3,7 +3,7 @@
 [![HACS Default](https://img.shields.io/badge/HACS-Integration-41BDF5.svg?style=flat-square)](https://www.hacs.xyz/)
 [![Live Sandbox](https://img.shields.io/badge/Live%20Sandbox-GitHub%20Pages-0ea5e9.svg?style=flat-square)](https://neural-tinker.github.io/aisle-flow/)
 [![Zero Helpers](https://img.shields.io/badge/Home%20Assistant-Zero%20Helpers-18BCF2.svg?style=flat-square)](https://www.home-assistant.io/)
-[![Version](https://img.shields.io/badge/version-v2.0.10-10b981.svg?style=flat-square)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-v2.0.11-10b981.svg?style=flat-square)](./CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](./LICENSE)
 
 Self-contained **Home Assistant Custom Integration + Lovelace Cards** (`custom_components/aisle_flow/`) built for fast, one-handed mobile grocery shopping across multiple stores—with **real-time two-way shared list synchronization for normal (non-admin) household accounts** and a 4-view **Grocery Insights & Purchase History** companion card.
@@ -36,7 +36,7 @@ Self-contained **Home Assistant Custom Integration + Lovelace Cards** (`custom_c
 
 > [!CAUTION]
 > **Downloading via HACS or copying files into `custom_components/` only places the files on disk—the custom card will NOT appear until you add the integration!**
-> After restarting Home Assistant, go to **Settings → Devices & Services → + Add Integration**, search for **Aisle Flow**, and click **Submit** (or click the button below). Adding the integration starts the backend and automatically registers `/aisle_flow_static/aisle-flow.js?v=2.0.10` in Lovelace Dashboard Resources.
+> After restarting Home Assistant, go to **Settings → Devices & Services → + Add Integration**, search for **Aisle Flow**, and click **Submit** (or click the button below). Adding the integration starts the backend and automatically registers `/aisle_flow_static/aisle-flow.js?v=2.0.11` in Lovelace Dashboard Resources.
 
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=aisle_flow)
 
@@ -67,6 +67,7 @@ Home Assistant Core restricts system-wide storage writes to Administrator accoun
 - **Hybrid Freeform + Stepper Quantity Control:** Defaults to `"1"` with inline `−` / `+` integer steppers (automatically grayed out when freeform text like `"1.5 lb"` is typed) and a one-tap `Reset` button back to `"1"`.
 - **Large Bottom MDI Checkout & Undo Toast:** Tapping the bottom **Checkout** button (`mdi:cart-check`, disabled when zero items are checked, displaying a `· ★ N starred left` heads-up when un-purchased starred items remain) checks for remaining starred items first and—once confirmed—clears crossed-off items across all devices, leaves un-purchased items on the list, and records purchase history, backed by an instant Undo toast.
 - **Native Home Assistant Companion App Haptics (Zero Audio):** Dispatches native iOS/Android Companion App tactile events (`window` `CustomEvent("haptic", { detail: type })` across `light`, `heavy`, `selection`, `medium`, `warning`, `success`, and `failure` intents with zero audio and zero passive buzzes on load or remote household updates), toggled per card via `"Haptic Feedback"` (`haptics: true` by default).
+- **Checkout Entities, Events & Auto-Installed Companion App Push Blueprints:** Exposes `event.aisle_flow_checkout` (`checkout_completed` / `checkout_undone`) and `sensor.aisle_flow_last_checkout` (`timestamp`, reverting on Undo) under the **Aisle Flow** service device alongside `aisle_flow_checkout` and `aisle_flow_checkout_undone` bus events—and automatically provisions **two turnkey Home Assistant Automation Blueprints** (**After Undo Window** and **Instant + Undo Retraction**) directly into `<config>/blueprints/automation/aisle_flow/` so you can target Companion App mobile phones in seconds.
 - **Automation & Assist Service (`aisle_flow.add_item`):** Add items to any store list from Home Assistant automations, scripts, or voice intents.
 
 ---
@@ -93,6 +94,67 @@ type: custom:aisle-flow
 type: custom:aisle-flow-history
 default_range: month
 default_chart_mode: trending
+```
+
+---
+
+## Entities, Events & Companion App Push Blueprints
+
+Rather than hardcoding `notify.mobile_app_*` inside the Lovelace card, **Aisle Flow** follows Home Assistant's native automation architecture: it exposes **Service Device Entities + Domain Bus Events** and **automatically installs two ready-to-use Home Assistant Automation Blueprints** into `<config>/blueprints/automation/aisle_flow/` when the integration loads.
+
+### 1. Auto-Installed Companion App Notification Blueprints (Zero Manual Import)
+
+Open **Settings → Automations & Scenes → Blueprints** in Home Assistant and pick either pre-installed blueprint:
+
+1. **`Aisle Flow — Checkout Push Notification (After Undo Window)`** (`aisle_flow/checkout_notify_after_undo.yaml`)
+   - Waits `undo_grace_seconds` (`12s` default) after **Checkout** before sending the OS push notification. If the shopper taps **Undo** during the toast window, the pending notification is cancelled automatically (`mode: parallel`, correlated by `checkout_id` so simultaneous checkouts at different stores never collide) and phones never buzz.
+2. **`Aisle Flow — Checkout Push Notification (Instant + Undo Retraction)`** (`aisle_flow/checkout_notify_instant_retract.yaml`)
+   - Pushes the OS notification **immediately** to selected Companion App devices tagged with `tag: aisle_flow_<checkout_id>`, and automatically sends `message: clear_notification` with the matching `tag` if the shopper taps **Undo**—silently removing the banner from iOS and Android lock screens.
+
+Both blueprints provide visual selectors for:
+- **Companion App mobile devices:** Multi-device dropdown filtered to `mobile_app` phones & tablets.
+- **Shared store lists only:** Optional toggle (`is_shared == true`) so private personal lists never notify the whole house.
+- **Skip notifying the shopper's own device:** Optional toggle resolving `user_id` → Home Assistant `person.*` → `device_trackers` so **one single automation** targeting every household phone notifies everyone *except* the person holding the phone who tapped Checkout.
+- **Filter by store list / Tap URL / Additional notify services:** Optional store name/ID filter, tap deep-link (`url` + `clickAction`, e.g. `/groceries`), and extra `notify.*` groups.
+
+### 2. Integration Entities & Domain Bus Events (Custom Automations)
+
+Under **Settings → Devices & Services → Aisle Flow**, the **Aisle Flow** service device exposes:
+
+| Entity / Bus Event | Type | State / Trigger Behavior |
+| :--- | :--- | :--- |
+| `event.aisle_flow_checkout` | `EventEntity` (`Platform.EVENT`) | Transitions to a fresh UTC ISO-8601 microsecond timestamp on every checkout (`event_type: checkout_completed`) and undo (`event_type: checkout_undone`), guaranteeing state triggers fire even on back-to-back checkouts at the same store. |
+| `sensor.aisle_flow_last_checkout` | `SensorEntity` (`timestamp`) | Persistent UTC timestamp and metadata of the most recent active (non-undone) checkout; survives Home Assistant restarts and reverts automatically if **Undo** is pressed. |
+| `aisle_flow_checkout` | Event Bus | Fired on every completed checkout (`checked_out_count > 0`); immune to Home Assistant restarts. |
+| `aisle_flow_checkout_undone` | Event Bus | Fired with the matching `checkout_id` when a checkout is reverted via **Undo**. |
+
+**Checkout Attributes / Event Data Fields:** `checkout_id`, `timestamp`, `purchased_at` (`undone_at` on undo), `store_id`, `store_name`, `checked_out_count` (`restored_count` on undo), `item_summary` (pre-formatted string such as `"Avocados (×3), Sourdough Bread +2 more"`), `item_names`, `items` (`[{name, quantity, aisle_id, aisle_name}]`, up to `50`), `remaining_count`, `remaining_starred_count`, `user_id`, `user_name`, `is_shared`, `owner_id`, `owner_name`, `shared_user_ids`, and `undo_timeout_sec`.
+
+Example custom automation using `event.aisle_flow_checkout`:
+
+```yaml
+alias: "Notify Partner on Shared Grocery Checkout"
+triggers:
+  - trigger: state
+    entity_id: event.aisle_flow_checkout
+    not_from:
+      - unavailable
+      - unknown
+conditions:
+  - condition: state
+    entity_id: event.aisle_flow_checkout
+    attribute: event_type
+    state: checkout_completed
+  - condition: template
+    value_template: "{{ state_attr('event.aisle_flow_checkout', 'is_shared') }}"
+actions:
+  - action: notify.mobile_app_partners_phone
+    data:
+      title: "{{ state_attr('event.aisle_flow_checkout', 'store_name') }} Checkout"
+      message: >-
+        {{ state_attr('event.aisle_flow_checkout', 'user_name') }} checked out
+        {{ state_attr('event.aisle_flow_checkout', 'checked_out_count') }} items:
+        {{ state_attr('event.aisle_flow_checkout', 'item_summary') }}
 ```
 
 ---
@@ -167,8 +229,8 @@ max_bars: 15
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `card_id` | `string` | Auto-generated | Unique card instance ID used to scope live per-card settings inside `.storage/aisle_flow` & `localStorage` fallback. |
-| `title` | `string` | `"Purchase History"` | Header title displayed at the top of the History & Insights card. |
-| `show_header` | `boolean` | `true` | Show or hide the header title text. |
+| `title` | `string` | `"Purchase History"` | Header title displayed on the Root Store Overview. |
+| `show_header` | `boolean` | `true` | Show or hide the Root Store Overview title text. |
 | `haptics` | `boolean` | `true` | Enable native Home Assistant Companion App haptic feedback (`window` `"haptic"` events, zero audio). |
 | `height_mode` | `string` | `"auto"` | `"auto"` (full-screen on Panel & Cast), `"fullscreen"`, or `"fixed"`. |
 | `card_height` | `number` | `540` | Fixed card height in pixels (`320`–`900` px, step `20`). |

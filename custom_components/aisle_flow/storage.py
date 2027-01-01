@@ -7,6 +7,7 @@ from collections import deque
 from collections.abc import Callable
 from contextlib import suppress
 import copy
+from datetime import UTC, datetime
 from pathlib import Path
 import re
 import secrets
@@ -21,12 +22,20 @@ from homeassistant.helpers.storage import STORAGE_DIR, Store
 
 from .const import (
     ADMIN_SUBLOCK_KEYS,
+    CHECKOUT_EVENT_TYPE_COMPLETED,
+    CHECKOUT_EVENT_TYPE_UNDONE,
     DEFAULT_AISLE_MAP,
     DEFAULT_AISLES,
     DEFAULT_GLOBAL_SETTINGS,
+    EVENT_CHECKOUT_COMPLETED,
+    EVENT_CHECKOUT_UNDONE,
     IMAGE_API_UPLOAD_URL,
     MAX_CARD_SETTINGS_ENTRIES,
+    MAX_EVENT_ITEMS,
+    MAX_ITEM_SUMMARY_CHARS,
+    MAX_ITEM_SUMMARY_ITEMS,
     MAX_PURCHASE_EVENTS_PER_ITEM,
+    MAX_RECENT_CHECKOUTS,
     ORPHAN_SWEEP_GRACE_SECONDS,
     PURCHASE_RETENTION_MIN_DAYS,
     STORAGE_KEY,
@@ -43,6 +52,260 @@ LEGACY_HISTORY_CHART_MODE_MAP = {
     "by_item": "trending",
     "over_time": "timeline",
 }
+
+
+def _iso_utc_from_ms(epoch_ms: int) -> str:
+    """Convert epoch milliseconds to an ISO-8601 UTC timestamp string."""
+    return datetime.fromtimestamp(max(0, epoch_ms) / 1000.0, tz=UTC).isoformat()
+
+
+def _format_checkout_item_summary(items: list[dict[str, Any]], total_count: int) -> str:
+    """Format a concise human-readable item list for Companion App push notifications."""
+    if not items:
+        return ""
+    parts: list[str] = []
+    for raw_it in items[:MAX_ITEM_SUMMARY_ITEMS]:
+        name = str(raw_it.get("name") or "").strip()
+        if not name:
+            continue
+        qty = str(raw_it.get("quantity") or "1").strip() or "1"
+        if qty != "1":
+            parts.append(f"{name} (\u00d7{qty})")
+        else:
+            parts.append(name)
+    if not parts:
+        return ""
+    summary = ", ".join(parts)
+    extra = max(0, total_count - len(parts))
+    if extra > 0:
+        summary = f"{summary} +{extra} more"
+    if len(summary) > MAX_ITEM_SUMMARY_CHARS:
+        summary = f"{summary[: MAX_ITEM_SUMMARY_CHARS - 3].rstrip()}..."
+    return summary
+
+
+def _normalize_recent_checkouts(raw_checkouts: Any) -> list[dict[str, Any]]:
+    """Normalize bounded `recent_checkouts` snapshots (zero image/authSig fields)."""
+    if not isinstance(raw_checkouts, list):
+        return []
+    normalized: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for raw_entry in raw_checkouts:
+        if not isinstance(raw_entry, dict):
+            continue
+        chk_id = str(raw_entry.get("checkout_id") or "").strip()
+        try:
+            purchased_at = int(raw_entry.get("purchased_at") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not chk_id or purchased_at <= 0 or chk_id in seen_ids:
+            continue
+        seen_ids.add(chk_id)
+
+        clean_items: list[dict[str, str]] = []
+        raw_items = raw_entry.get("items")
+        if isinstance(raw_items, list):
+            for raw_it in raw_items[:MAX_EVENT_ITEMS]:
+                if not isinstance(raw_it, dict):
+                    continue
+                it_name = str(raw_it.get("name") or "").strip()
+                if not it_name:
+                    continue
+                it_qty = str(raw_it.get("quantity") or "1").strip() or "1"
+                it_aisle_id = str(raw_it.get("aisle_id") or "uncategorized").strip() or "uncategorized"
+                it_aisle_name = (
+                    str(raw_it.get("aisle_name") or "").strip()
+                    or DEFAULT_AISLE_MAP.get(it_aisle_id, it_aisle_id)
+                )
+                clean_items.append(
+                    {
+                        "name": it_name,
+                        "quantity": it_qty,
+                        "aisle_id": it_aisle_id,
+                        "aisle_name": it_aisle_name,
+                    }
+                )
+
+        item_names = [it["name"] for it in clean_items]
+        if not item_names and isinstance(raw_entry.get("item_names"), list):
+            for raw_n in raw_entry["item_names"][:MAX_EVENT_ITEMS]:
+                n_str = str(raw_n or "").strip()
+                if n_str:
+                    item_names.append(n_str)
+
+        try:
+            checked_out_count = max(
+                len(item_names), int(raw_entry.get("checked_out_count") or 0)
+            )
+        except (TypeError, ValueError):
+            checked_out_count = len(item_names)
+        if checked_out_count <= 0:
+            continue
+
+        try:
+            remaining_count = max(0, int(raw_entry.get("remaining_count") or 0))
+        except (TypeError, ValueError):
+            remaining_count = 0
+        try:
+            remaining_starred_count = max(
+                0, int(raw_entry.get("remaining_starred_count") or 0)
+            )
+        except (TypeError, ValueError):
+            remaining_starred_count = 0
+        try:
+            undo_timeout_sec = min(
+                30, max(5, int(raw_entry.get("undo_timeout_sec") or 10))
+            )
+        except (TypeError, ValueError):
+            undo_timeout_sec = 10
+
+        raw_shared = raw_entry.get("shared_user_ids")
+        shared_ids: list[str] = []
+        if isinstance(raw_shared, list):
+            for uid in raw_shared:
+                s_uid = str(uid or "").strip()
+                if s_uid and s_uid not in shared_ids:
+                    shared_ids.append(s_uid)
+
+        raw_uid = str(raw_entry.get("user_id") or "").strip()
+        raw_owner_id = str(raw_entry.get("owner_id") or "").strip()
+        summary = str(raw_entry.get("item_summary") or "").strip()
+        if not summary:
+            summary_seed = (
+                clean_items
+                if clean_items
+                else [{"name": n, "quantity": "1"} for n in item_names]
+            )
+            summary = _format_checkout_item_summary(summary_seed, checked_out_count)
+
+        normalized.append(
+            {
+                "checkout_id": chk_id,
+                "purchased_at": purchased_at,
+                "timestamp": _iso_utc_from_ms(purchased_at),
+                "store_id": str(raw_entry.get("store_id") or "").strip(),
+                "store_name": str(raw_entry.get("store_name") or "Grocery Store").strip()
+                or "Grocery Store",
+                "checked_out_count": checked_out_count,
+                "remaining_count": remaining_count,
+                "remaining_starred_count": remaining_starred_count,
+                "item_summary": summary[:MAX_ITEM_SUMMARY_CHARS],
+                "item_names": item_names[:MAX_EVENT_ITEMS],
+                "items": clean_items[:MAX_EVENT_ITEMS],
+                "items_truncated": checked_out_count > MAX_EVENT_ITEMS,
+                "user_id": raw_uid if raw_uid else None,
+                "user_name": str(raw_entry.get("user_name") or "").strip(),
+                "owner_id": raw_owner_id if raw_owner_id else None,
+                "owner_name": str(raw_entry.get("owner_name") or "").strip(),
+                "shared_user_ids": shared_ids,
+                "is_shared": bool(shared_ids),
+                "undo_timeout_sec": undo_timeout_sec,
+            }
+        )
+
+    normalized.sort(key=lambda entry: int(entry["purchased_at"]))
+    if len(normalized) > MAX_RECENT_CHECKOUTS:
+        normalized = normalized[-MAX_RECENT_CHECKOUTS:]
+    return normalized
+
+
+def _backfill_recent_checkouts_from_history(
+    lists: list[dict[str, Any]],
+    history: list[dict[str, Any]],
+    undo_timeout_sec: int,
+) -> list[dict[str, Any]]:
+    """Reconstruct real non-seed checkouts from `history` when upgrading pre-v2.0.11 stores."""
+    stores_by_id = {str(s.get("id") or ""): s for s in lists if isinstance(s, dict)}
+    grouped: dict[str, dict[str, Any]] = {}
+    for hist in history:
+        if not isinstance(hist, dict):
+            continue
+        item_name = str(hist.get("name") or "").strip()
+        if not item_name:
+            continue
+        default_aisle = str(hist.get("default_aisle_id") or "uncategorized")
+        overrides = (
+            hist.get("store_aisle_overrides")
+            if isinstance(hist.get("store_aisle_overrides"), dict)
+            else {}
+        )
+        for ev in hist.get("purchases") or []:
+            if not isinstance(ev, dict):
+                continue
+            chk_id = str(ev.get("checkout_id") or "").strip()
+            if (
+                not chk_id
+                or chk_id.startswith("seed_chk_")
+                or chk_id.startswith("legacy_")
+            ):
+                continue
+            try:
+                ts = int(ev.get("ts") or 0)
+            except (TypeError, ValueError):
+                continue
+            if ts <= 0:
+                continue
+            store_id = str(ev.get("store_id") or "").strip()
+            store = stores_by_id.get(store_id)
+            aisle_id = str((overrides or {}).get(store_id) or default_aisle or "uncategorized")
+            aisle_name = DEFAULT_AISLE_MAP.get(aisle_id, aisle_id)
+            if store is not None:
+                for a in [*(store.get("visible_aisles") or []), *(store.get("hidden_aisles") or [])]:
+                    if isinstance(a, dict) and str(a.get("id") or "") == aisle_id:
+                        aisle_name = str(a.get("name") or aisle_name)
+                        break
+            bucket = grouped.get(chk_id)
+            if bucket is None:
+                shared_ids = (
+                    list(store.get("shared_user_ids") or [])
+                    if store is not None
+                    else []
+                )
+                bucket = {
+                    "checkout_id": chk_id,
+                    "purchased_at": ts,
+                    "store_id": store_id,
+                    "store_name": (
+                        str(store.get("name") or "").strip()
+                        if store is not None
+                        else ""
+                    )
+                    or str(ev.get("store_name") or "Grocery Store").strip()
+                    or "Grocery Store",
+                    "remaining_count": len(store.get("items") or []) if store is not None else 0,
+                    "remaining_starred_count": (
+                        sum(1 for it in (store.get("items") or []) if bool(it.get("starred")))
+                        if store is not None
+                        else 0
+                    ),
+                    "items": [],
+                    "checked_out_count": 0,
+                    "user_id": ev.get("user_id"),
+                    "user_name": str(ev.get("user_name") or "").strip(),
+                    "owner_id": store.get("owner_id") if store is not None else None,
+                    "owner_name": (
+                        str(store.get("owner_name") or "").strip()
+                        if store is not None
+                        else ""
+                    ),
+                    "shared_user_ids": shared_ids,
+                    "is_shared": bool(shared_ids),
+                    "undo_timeout_sec": undo_timeout_sec,
+                }
+                grouped[chk_id] = bucket
+            else:
+                bucket["purchased_at"] = max(int(bucket["purchased_at"]), ts)
+            bucket["checked_out_count"] = int(bucket["checked_out_count"]) + 1
+            if len(bucket["items"]) < MAX_EVENT_ITEMS:
+                bucket["items"].append(
+                    {
+                        "name": item_name,
+                        "quantity": str(ev.get("quantity") or "1").strip() or "1",
+                        "aisle_id": aisle_id,
+                        "aisle_name": aisle_name,
+                    }
+                )
+    return _normalize_recent_checkouts(list(grouped.values()))
 
 
 def _normalize_history_chart_mode(raw_mode: Any) -> str:
@@ -459,6 +722,7 @@ def create_default_store_data(
         "updated_at": now,
         "global_settings": copy.deepcopy(DEFAULT_GLOBAL_SETTINGS),
         "card_settings": {},
+        "recent_checkouts": [],
         "lists": [
             normalize_store_list(
                 {
@@ -957,6 +1221,12 @@ def normalize_persisted_root(raw: Any) -> dict[str, Any]:
         updated_at = _now_ms()
 
     card_settings = _normalize_card_settings_map(raw.get("card_settings"))
+    if "recent_checkouts" in raw:
+        recent_checkouts = _normalize_recent_checkouts(raw.get("recent_checkouts"))
+    else:
+        recent_checkouts = _backfill_recent_checkouts_from_history(
+            lists, history, undo_sec
+        )
 
     return {
         "schema_version": 5,
@@ -964,6 +1234,7 @@ def normalize_persisted_root(raw: Any) -> dict[str, Any]:
         "updated_at": updated_at,
         "global_settings": global_settings,
         "card_settings": card_settings,
+        "recent_checkouts": recent_checkouts,
         "lists": lists,
         "history": history,
     }
@@ -990,6 +1261,7 @@ class AisleFlowStoreManager:
         self._data: dict[str, Any] = create_default_store_data()
         self._loaded = False
         self._subscribers: list[Callable[[], None]] = []
+        self._checkout_listeners: list[Callable[[str, dict[str, Any]], None]] = []
         self._recent_op_ids: deque[str] = deque(maxlen=256)
 
     async def _async_resolve_default_admin(
@@ -1128,6 +1400,7 @@ class AisleFlowStoreManager:
         """Detach active subscribers cleanly when the config entry is unloaded."""
         async with self._lock:
             self._subscribers.clear()
+            self._checkout_listeners.clear()
 
     @callback
     def async_subscribe(self, listener: Callable[[], None]) -> Callable[[], None]:
@@ -1146,6 +1419,40 @@ class AisleFlowStoreManager:
         for listener in list(self._subscribers):
             with suppress(Exception):
                 listener()
+
+    @callback
+    def async_subscribe_checkout(
+        self,
+        listener: Callable[[str, dict[str, Any]], None],
+    ) -> Callable[[], None]:
+        """Register a push callback invoked on checkout completion or undo."""
+        self._checkout_listeners.append(listener)
+
+        @callback
+        def _unsubscribe() -> None:
+            if listener in self._checkout_listeners:
+                self._checkout_listeners.remove(listener)
+
+        return _unsubscribe
+
+    @callback
+    def _notify_checkout_listeners(
+        self,
+        event_type: str,
+        payload: dict[str, Any],
+    ) -> None:
+        for listener in list(self._checkout_listeners):
+            with suppress(Exception):
+                listener(event_type, copy.deepcopy(payload))
+
+    @callback
+    def get_last_checkout(self) -> dict[str, Any] | None:
+        """Return a copy of the latest non-undone checkout record, if any."""
+        recent = self._data.get("recent_checkouts")
+        if not isinstance(recent, list) or not recent:
+            return None
+        last = recent[-1]
+        return copy.deepcopy(last) if isinstance(last, dict) else None
 
     def can_access_store(self, store: dict[str, Any], user_id: str | None) -> bool:
         """Return True if user_id is allowed to view and shop on store."""
@@ -1412,6 +1719,7 @@ class AisleFlowStoreManager:
                 return self.get_state_for_user(user_id), {"deduped": True}
 
             candidate_orphan_images: list[str] = []
+            checkout_bus_event: tuple[str, str, dict[str, Any]] | None = None
             meta: dict[str, Any] = {"action": action}
 
             if action == "create_store":
@@ -1783,6 +2091,85 @@ class AisleFlowStoreManager:
                 meta["checkout_id"] = checkout_id
                 meta["purchased_at"] = purchased_at
 
+                if checked_items:
+                    aisle_name_map = dict(DEFAULT_AISLE_MAP)
+                    for a in [*store["visible_aisles"], *store["hidden_aisles"]]:
+                        if isinstance(a, dict) and a.get("id"):
+                            aisle_name_map[str(a["id"])] = str(
+                                a.get("name") or a["id"]
+                            )
+                    event_items = [
+                        {
+                            "name": str(it["name"]).strip(),
+                            "quantity": str(it.get("quantity") or "1").strip()
+                            or "1",
+                            "aisle_id": str(it.get("aisle_id") or "uncategorized"),
+                            "aisle_name": aisle_name_map.get(
+                                str(it.get("aisle_id") or "uncategorized"),
+                                str(it.get("aisle_id") or "uncategorized"),
+                            ),
+                        }
+                        for it in checked_items[:MAX_EVENT_ITEMS]
+                    ]
+                    item_names = [it["name"] for it in event_items]
+                    remaining_count = len(store["items"])
+                    remaining_starred_count = sum(
+                        1 for it in store["items"] if bool(it.get("starred"))
+                    )
+                    shared_ids = list(store.get("shared_user_ids") or [])
+                    undo_timeout_sec = min(
+                        30,
+                        max(
+                            5,
+                            int(
+                                self._data["global_settings"].get(
+                                    "undo_timeout_sec"
+                                )
+                                or 10
+                            ),
+                        ),
+                    )
+                    recent_list = _normalize_recent_checkouts(
+                        self._data.get("recent_checkouts")
+                    )
+                    already_recorded = any(
+                        entry["checkout_id"] == checkout_id
+                        for entry in recent_list
+                    )
+                    checkout_record = {
+                        "checkout_id": checkout_id,
+                        "purchased_at": purchased_at,
+                        "timestamp": _iso_utc_from_ms(purchased_at),
+                        "store_id": store["id"],
+                        "store_name": store["name"],
+                        "checked_out_count": len(checked_items),
+                        "remaining_count": remaining_count,
+                        "remaining_starred_count": remaining_starred_count,
+                        "item_summary": _format_checkout_item_summary(
+                            checked_items, len(checked_items)
+                        ),
+                        "item_names": item_names,
+                        "items": event_items,
+                        "items_truncated": len(checked_items) > MAX_EVENT_ITEMS,
+                        "user_id": user_id,
+                        "user_name": user_name if user_id else "",
+                        "owner_id": store.get("owner_id"),
+                        "owner_name": str(store.get("owner_name") or ""),
+                        "shared_user_ids": shared_ids,
+                        "is_shared": bool(shared_ids),
+                        "undo_timeout_sec": undo_timeout_sec,
+                    }
+                    if not already_recorded:
+                        recent_list.append(checkout_record)
+                        self._data["recent_checkouts"] = (
+                            _normalize_recent_checkouts(recent_list)
+                        )
+                        checkout_bus_event = (
+                            EVENT_CHECKOUT_COMPLETED,
+                            CHECKOUT_EVENT_TYPE_COMPLETED,
+                            copy.deepcopy(checkout_record),
+                        )
+
             elif action == "undo_checkout":
                 store = self._get_store_by_id(str(payload.get("store_id") or ""))
                 if store is None:
@@ -1791,6 +2178,7 @@ class AisleFlowStoreManager:
                     raise Unauthorized
                 raw_restored = payload.get("items")
                 restored_keys: set[str] = set()
+                restored_items_added: list[dict[str, Any]] = []
                 if isinstance(raw_restored, list):
                     existing_ids = {it["id"] for it in store["items"]}
                     existing_keys = {
@@ -1806,25 +2194,26 @@ class AisleFlowStoreManager:
                             restored_keys.add(r_key)
                         if not r_name or r_id in existing_ids or r_key in existing_keys:
                             continue
-                        store["items"].append(
-                            {
-                                "id": r_id,
-                                "name": r_name,
-                                "description": str(raw_it.get("description") or ""),
-                                "quantity": str(raw_it.get("quantity") or "1").strip()
-                                or "1",
-                                "aisle_id": self._resolve_aisle_for_store(
-                                    store, str(raw_it.get("aisle_id") or "")
-                                ),
-                                "image": _normalize_image_obj(raw_it.get("image")),
-                                "checked": bool(raw_it.get("checked", True)),
-                                "starred": bool(raw_it.get("starred", False)),
-                            }
-                        )
+                        restored_entry = {
+                            "id": r_id,
+                            "name": r_name,
+                            "description": str(raw_it.get("description") or ""),
+                            "quantity": str(raw_it.get("quantity") or "1").strip()
+                            or "1",
+                            "aisle_id": self._resolve_aisle_for_store(
+                                store, str(raw_it.get("aisle_id") or "")
+                            ),
+                            "image": _normalize_image_obj(raw_it.get("image")),
+                            "checked": bool(raw_it.get("checked", True)),
+                            "starred": bool(raw_it.get("starred", False)),
+                        }
+                        store["items"].append(restored_entry)
+                        restored_items_added.append(restored_entry)
                         existing_ids.add(r_id)
                         existing_keys.add(r_key)
 
                 undo_chk_id = str(payload.get("checkout_id") or "").strip()
+                reverted_history_count = 0
                 for hist in self._data["history"]:
                     purchases, _ = _normalize_purchase_events(
                         hist.get("purchases"),
@@ -1841,6 +2230,9 @@ class AisleFlowStoreManager:
                             if str(p.get("checkout_id") or "") != undo_chk_id
                         ]
                         if len(next_purchases) != len(purchases):
+                            reverted_history_count += len(purchases) - len(
+                                next_purchases
+                            )
                             hist["purchases"] = next_purchases
                             hist["last_purchased"] = (
                                 int(next_purchases[-1]["ts"])
@@ -1859,10 +2251,99 @@ class AisleFlowStoreManager:
                         next_purchases = [
                             p for idx, p in enumerate(purchases) if idx != pop_idx
                         ]
+                        reverted_history_count += 1
                         hist["purchases"] = next_purchases
                         hist["last_purchased"] = (
                             int(next_purchases[-1]["ts"]) if next_purchases else None
                         )
+
+                recent_list = _normalize_recent_checkouts(
+                    self._data.get("recent_checkouts")
+                )
+                popped_checkout: dict[str, Any] | None = None
+                if undo_chk_id:
+                    kept_recent: list[dict[str, Any]] = []
+                    for entry in recent_list:
+                        if (
+                            popped_checkout is None
+                            and entry["checkout_id"] == undo_chk_id
+                        ):
+                            popped_checkout = entry
+                        else:
+                            kept_recent.append(entry)
+                    self._data["recent_checkouts"] = kept_recent
+                elif restored_keys or restored_items_added:
+                    pop_recent_idx = -1
+                    for idx in range(len(recent_list) - 1, -1, -1):
+                        if recent_list[idx].get("store_id") == store["id"]:
+                            pop_recent_idx = idx
+                            break
+                    if pop_recent_idx >= 0:
+                        popped_checkout = recent_list.pop(pop_recent_idx)
+                        self._data["recent_checkouts"] = recent_list
+
+                if (
+                    popped_checkout is not None
+                    or restored_items_added
+                    or reverted_history_count > 0
+                ):
+                    now_undo = _now_ms()
+                    resolved_chk_id = undo_chk_id or (
+                        str(popped_checkout.get("checkout_id") or "")
+                        if popped_checkout
+                        else ""
+                    )
+                    if restored_items_added:
+                        undo_item_names = [
+                            str(it["name"]).strip()
+                            for it in restored_items_added[:MAX_EVENT_ITEMS]
+                        ]
+                        restored_count = len(restored_items_added)
+                        undo_summary = _format_checkout_item_summary(
+                            restored_items_added, restored_count
+                        )
+                    elif popped_checkout is not None:
+                        undo_item_names = list(
+                            popped_checkout.get("item_names") or []
+                        )[:MAX_EVENT_ITEMS]
+                        restored_count = int(
+                            popped_checkout.get("checked_out_count")
+                            or len(undo_item_names)
+                        )
+                        undo_summary = str(
+                            popped_checkout.get("item_summary") or ""
+                        )
+                    else:
+                        undo_item_names = []
+                        restored_count = reverted_history_count
+                        undo_summary = ""
+
+                    shared_ids = list(store.get("shared_user_ids") or [])
+                    undo_record = {
+                        "checkout_id": resolved_chk_id,
+                        "undone_at": now_undo,
+                        "timestamp": _iso_utc_from_ms(now_undo),
+                        "store_id": store["id"],
+                        "store_name": store["name"],
+                        "restored_count": restored_count,
+                        "remaining_count": len(store["items"]),
+                        "remaining_starred_count": sum(
+                            1 for it in store["items"] if bool(it.get("starred"))
+                        ),
+                        "item_summary": undo_summary,
+                        "item_names": undo_item_names,
+                        "user_id": user_id,
+                        "user_name": user_name if user_id else "",
+                        "owner_id": store.get("owner_id"),
+                        "owner_name": str(store.get("owner_name") or ""),
+                        "shared_user_ids": shared_ids,
+                        "is_shared": bool(shared_ids),
+                    }
+                    checkout_bus_event = (
+                        EVENT_CHECKOUT_UNDONE,
+                        CHECKOUT_EVENT_TYPE_UNDONE,
+                        undo_record,
+                    )
 
             elif action == "add_aisle":
                 store = self._get_store_by_id(str(payload.get("store_id") or ""))
@@ -2230,6 +2711,10 @@ class AisleFlowStoreManager:
             state_for_caller = self.get_state_for_user(user_id)
 
         self._notify_subscribers()
+        if checkout_bus_event is not None:
+            bus_event_name, entity_event_type, event_payload = checkout_bus_event
+            self.hass.bus.async_fire(bus_event_name, copy.deepcopy(event_payload))
+            self._notify_checkout_listeners(entity_event_type, event_payload)
         if candidate_orphan_images:
             await self._cleanup_orphaned_images(candidate_orphan_images)
 

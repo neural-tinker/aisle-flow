@@ -4,30 +4,49 @@ from __future__ import annotations
 
 from contextlib import suppress
 from pathlib import Path
+from typing import Final
 
 from homeassistant.components import frontend
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.components.lovelace.const import LOVELACE_DATA
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv, service as service_helper
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.typing import ConfigType
 import voluptuous as vol
 
+from .blueprints import async_install_blueprints, async_remove_blueprints
 from .const import (
     DOMAIN,
     FRONTEND_SCRIPT_URLS,
     SERVICE_ADD_ITEM,
     STATIC_URL_BASE,
+    VERSION,
 )
 from .http_views import AisleFlowImageServeView, AisleFlowImageUploadView
 from .storage import AisleFlowStoreManager, async_remove_all_storage
 from .websocket_api import async_register_websocket_commands
 
+PLATFORMS: Final[tuple[Platform, ...]] = (Platform.EVENT, Platform.SENSOR)
+type AisleFlowConfigEntry = ConfigEntry[AisleFlowStoreManager]
+
 _ROUTES_REGISTERED_KEY = f"{DOMAIN}_routes_registered"
 
 CONFIG_SCHEMA = cv.empty_config_schema(DOMAIN)
+
+
+def build_service_device_info(entry_id: str) -> DeviceInfo:
+    """Build shared DeviceInfo grouping Aisle Flow entities under one Service device."""
+    return DeviceInfo(
+        entry_type=DeviceEntryType.SERVICE,
+        identifiers={(DOMAIN, entry_id)},
+        manufacturer="Neural Tinker",
+        name="Aisle Flow",
+        sw_version=VERSION,
+    )
 
 ADD_ITEM_SERVICE_SCHEMA = vol.Schema(
     {
@@ -147,7 +166,8 @@ async def _async_ensure_runtime(
     from_yaml: bool = False,
     installer_user_id: str | None = None,
 ) -> AisleFlowStoreManager:
-    """Initialize Aisle Flow storage, static card asset serving, HTTP views, WS API, and services."""
+    """Initialize Aisle Flow storage, blueprints, static card serving, HTTP views, WS API, and services."""
+    await async_install_blueprints(hass)
     domain_data = hass.data.setdefault(DOMAIN, {})
     if from_yaml:
         domain_data["yaml_configured"] = True
@@ -223,7 +243,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: AisleFlowConfigEntry) -> bool:
     """Set up Aisle Flow from a UI config entry."""
     raw_installer = entry.data.get("installer_user_id")
     installer_uid = (
@@ -234,11 +254,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.runtime_data = await _async_ensure_runtime(
         hass, installer_user_id=installer_uid
     )
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload Aisle Flow runtime state and service when config entry is unloaded."""
+async def async_unload_entry(hass: HomeAssistant, entry: AisleFlowConfigEntry) -> bool:
+    """Unload Aisle Flow entity platforms, runtime state, and service on entry unload."""
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if not unload_ok:
+        return False
     domain_data = hass.data.get(DOMAIN)
     if isinstance(domain_data, dict) and not domain_data.get("yaml_configured"):
         manager: AisleFlowStoreManager | None = domain_data.get("manager")
@@ -251,10 +275,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Remove Lovelace resources, `.storage/aisle_flow`, and `.storage/aisle_flow_media/`."""
+    """Remove Lovelace resources, managed blueprints, `.storage/aisle_flow`, and `.storage/aisle_flow_media/`."""
     extra_urls = hass.data.get(frontend.DATA_EXTRA_MODULE_URL)
     if hasattr(extra_urls, "discard"):
         for script_url in FRONTEND_SCRIPT_URLS:
             extra_urls.discard(script_url)
     await _async_unregister_lovelace_resource(hass)
+    await async_remove_blueprints(hass)
     await async_remove_all_storage(hass)

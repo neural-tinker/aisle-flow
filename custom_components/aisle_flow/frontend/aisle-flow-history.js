@@ -1,6 +1,6 @@
 /*!
  * Aisle Flow History (aisle-flow-history)
- * @version 2.0.10
+ * @version 2.0.11
  * @author neural-tinker
  * @license MIT
  * Copyright (c) 2027 neural-tinker
@@ -10,7 +10,7 @@
 const CARD_TAG = "aisle-flow-history";
 const EDITOR_TAG = `${CARD_TAG}-editor`;
 const CARD_TITLE = "Aisle Flow History";
-const CARD_VERSION = "2.0.10";
+const CARD_VERSION = "2.0.11";
 const CARD_DESCRIPTION =
   "Interactive household grocery insights card featuring Trending & Staples leaderboard, Category & Store Donut chart, Activity & Trips Line chart, and Restock Watchlist.";
 const CARD_PREFIX = "aisle_flow_history";

@@ -5,11 +5,12 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "aisle_flow"
-VERSION: Final = "2.0.10"
+VERSION: Final = "2.0.11"
 
 STORAGE_VERSION: Final = 1
 STORAGE_KEY: Final = "aisle_flow"
 MEDIA_STORAGE_SUBDIR: Final = "aisle_flow_media"
+BLUEPRINT_SUBDIR: Final = "aisle_flow"
 
 STATIC_URL_BASE: Final = "/aisle_flow_static"
 FRONTEND_SCRIPT_URL: Final = f"{STATIC_URL_BASE}/aisle-flow.js?v={VERSION}"
@@ -22,6 +23,15 @@ FRONTEND_SCRIPT_URLS: Final[tuple[str, ...]] = (
 PURCHASE_RETENTION_MIN_DAYS: Final = 400
 MAX_PURCHASE_EVENTS_PER_ITEM: Final = 250
 MAX_CARD_SETTINGS_ENTRIES: Final = 128
+MAX_RECENT_CHECKOUTS: Final = 25
+MAX_EVENT_ITEMS: Final = 50
+MAX_ITEM_SUMMARY_ITEMS: Final = 5
+MAX_ITEM_SUMMARY_CHARS: Final = 240
+
+EVENT_CHECKOUT_COMPLETED: Final = "aisle_flow_checkout"
+EVENT_CHECKOUT_UNDONE: Final = "aisle_flow_checkout_undone"
+CHECKOUT_EVENT_TYPE_COMPLETED: Final = "checkout_completed"
+CHECKOUT_EVENT_TYPE_UNDONE: Final = "checkout_undone"
 
 IMAGE_API_UPLOAD_URL: Final = "/api/aisle_flow/image"
 IMAGE_API_SERVE_URL: Final = "/api/aisle_flow/image/{filename}"

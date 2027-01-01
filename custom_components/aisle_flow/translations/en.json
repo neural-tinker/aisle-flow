@@ -9,5 +9,25 @@
     "abort": {
       "single_instance_allowed": "Aisle Flow is already configured."
     }
+  },
+  "entity": {
+    "event": {
+      "checkout": {
+        "name": "Checkout",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "checkout_completed": "Checkout completed",
+              "checkout_undone": "Checkout undone"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "last_checkout": {
+        "name": "Last checkout"
+      }
+    }
   }
 }
